@@ -11,7 +11,7 @@ const FALLBACK = {
   hasPassword: null,
   authMode: "password",
   oidcConfigured: false,
-  oidcLoginLabel: "Masuk dengan OIDC",
+  oidcLoginLabel: "Sign in with OIDC",
   requireLogin: true,
 };
 

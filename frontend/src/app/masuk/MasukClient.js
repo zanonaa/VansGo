@@ -30,7 +30,7 @@ export default function MasukClient({ initialAuth }) {
   const hasPassword = initialAuth?.hasPassword ?? null;
   const authMode = initialAuth?.authMode || "password";
   const oidcConfigured = initialAuth?.oidcConfigured || false;
-  const oidcLoginLabel = initialAuth?.oidcLoginLabel || "Masuk dengan OIDC";
+  const oidcLoginLabel = initialAuth?.oidcLoginLabel || "Sign in with OIDC";
   const router = useRouter();
 
   useEffect(() => {
@@ -66,10 +66,10 @@ export default function MasukClient({ initialAuth }) {
         router.push("/dashboard");
         router.refresh();
       } else {
-        dispatch({ type: "ERROR", error: data.error || "Password salah", resetHint: data.resetHint, retryAfter: data.retryAfter ? Number(data.retryAfter) : 0 });
+        dispatch({ type: "ERROR", error: data.error || "Invalid password", resetHint: data.resetHint, retryAfter: data.retryAfter ? Number(data.retryAfter) : 0 });
       }
     } catch (err) {
-      dispatch({ type: "ERROR", error: "Terjadi kesalahan. Silakan coba lagi." });
+      dispatch({ type: "ERROR", error: "An error occurred. Please try again." });
     }
   };
 
@@ -89,9 +89,9 @@ export default function MasukClient({ initialAuth }) {
         router.refresh();
         return;
       }
-      dispatch({ type: "ERROR", error: data.error || "Gagal mengganti password" });
+      dispatch({ type: "ERROR", error: data.error || "Failed to change password" });
     } catch (err) {
-      dispatch({ type: "ERROR", error: "Terjadi kesalahan. Silakan coba lagi." });
+      dispatch({ type: "ERROR", error: "An error occurred. Please try again." });
     }
   };
 
@@ -122,12 +122,12 @@ export default function MasukClient({ initialAuth }) {
               <circle cx="16" cy="9" r="2" fill="#6366f1"/>
             </svg>
           </div>
-          <img src="/vansgo-logo.webp" alt="Logo VansGo" width="96" height="96" className="size-24 rounded-2xl mx-auto mb-4 object-contain" />
+          <img src="/vansgo-logo.webp" alt="VansGo Logo" width="96" height="96" className="size-24 rounded-2xl mx-auto mb-4 object-contain" />
           <h1 className="text-3xl font-bold text-primary mb-2">VansGo</h1>
           <p className="text-text-muted text-sm">
             {authMode === "oidc" && oidcConfigured
-              ? "Masuk dengan OIDC provider untuk mengakses dashboard"
-              : "Masukkan password untuk mengakses dashboard"}
+              ? "Sign in with your OIDC provider to access the dashboard"
+              : "Enter your password to access the dashboard"}
           </p>
         </div>
 
@@ -145,13 +145,13 @@ export default function MasukClient({ initialAuth }) {
               <form onSubmit={handleLogin} className="flex flex-col gap-4">
                 {((authMode === "oidc" && !oidcConfigured) || (authMode === "both" && !oidcConfigured)) && (
                   <p className="text-xs text-amber-600 dark:text-amber-400 text-center">
-                    OIDC login aktif, tapi issuer/client belum dikonfigurasi. Password login masih tersedia.
+                    OIDC login is enabled, but the issuer/client is not configured yet. Password login is still available.
                   </p>
                 )}
 
                 {authMode === "both" && oidcConfigured && (
                   <p className="text-xs text-text-muted text-center">
-                    Password dan OIDC login keduanya aktif.
+                    Password and OIDC login are both active.
                   </p>
                 )}
 
@@ -160,7 +160,7 @@ export default function MasukClient({ initialAuth }) {
                   <Input
                     id="masuk-password"
                     type="password"
-                    placeholder="Masukkan password"
+                    placeholder="Enter password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
@@ -169,12 +169,12 @@ export default function MasukClient({ initialAuth }) {
                   {error && <p className="text-xs text-red-500">{error}</p>}
                   {retryAfter > 0 && (
                     <p className="text-xs text-amber-600 dark:text-amber-400">
-                      Terkunci. Coba lagi dalam <span className="font-mono">{retryAfter}s</span>.
+                      Locked. Try again in <span className="font-mono">{retryAfter}s</span>.
                     </p>
                   )}
                   {resetHint && (
                     <p className="text-xs text-text-muted">
-                      Lupa password? Buka <code className="bg-sidebar px-1 rounded">vansgo</code> CLI di host → <b>Settings</b> → <b>Set/Replace Dashboard Password</b>.
+                      Forgot password? Open <code className="bg-sidebar px-1 rounded">vansgo</code> CLI on the host → <b>Settings</b> → <b>Set/Replace Dashboard Password</b>.
                     </p>
                   )}
                 </div>
@@ -186,12 +186,12 @@ export default function MasukClient({ initialAuth }) {
                   loading={loading}
                   disabled={retryAfter > 0}
                 >
-                  {retryAfter > 0 ? `Tunggu ${retryAfter}s` : "Masuk"}
+                  {retryAfter > 0 ? `Wait ${retryAfter}s` : "Login"}
                 </Button>
 
                 {hasPassword === false && (
                   <p className="text-xs text-center text-amber-600 dark:text-amber-400">
-                    Password default instalasi baru: <code className="bg-sidebar px-1 rounded">123456</code>. Ganti sebelum dashboard dipublikasikan.
+                    New installation default password: <code className="bg-sidebar px-1 rounded">123456</code>. Change it before exposing the dashboard.
                   </p>
                 )}
               </form>
@@ -200,11 +200,11 @@ export default function MasukClient({ initialAuth }) {
             {mustChangePassword ? (
               <form onSubmit={handleChangePassword} className="flex flex-col gap-4">
                 <div className="flex flex-col gap-2">
-                  <label htmlFor="ganti-password-baru" className="text-sm font-semibold text-text-main">Password baru</label>
+                  <label htmlFor="ganti-password-baru" className="text-sm font-semibold text-text-main">New password</label>
                   <Input
                     id="ganti-password-baru"
                     type="password"
-                    placeholder="Minimal 12 karakter"
+                    placeholder="Minimum 12 characters"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     required
@@ -212,12 +212,12 @@ export default function MasukClient({ initialAuth }) {
                     autoFocus
                   />
                   <p className="text-xs text-text-muted">
-                    Password default hanya berlaku di komputer ini. Ganti dengan password strong (minimal 12 karakter) sebelum melanjutkan.
+                    The default password is only valid on this computer. Replace it with a strong password (at least 12 characters) before continuing.
                   </p>
                   {error && <p className="text-xs text-red-500">{error}</p>}
                 </div>
                 <Button type="submit" variant="primary" className="w-full" loading={loading} disabled={newPassword.length < 12}>
-                  Simpan &amp; Lanjutkan
+                  Save &amp; Continue
                 </Button>
               </form>
             ) : null}
