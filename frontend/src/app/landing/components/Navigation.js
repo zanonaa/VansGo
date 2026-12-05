@@ -34,7 +34,7 @@ export default function Navigation() {
         <div className="flex items-center gap-4">
           <button type="button" 
             onClick={() => router.push("/dashboard")}
-            className="hidden sm:flex h-9 items-center justify-center rounded-lg px-4 bg-[#007d9c] hover:bg-[#4f46e5] transition-all text-white text-sm font-bold shadow-[0_0_15px_rgba(99,102,241,0.4)] hover:shadow-[0_0_20px_rgba(99,102,241,0.6)]"
+            className="hidden sm:flex h-9 items-center justify-center rounded-lg px-4 bg-[#007d9c] hover:bg-[#00677f] transition-all text-white text-sm font-bold shadow-[0_0_15px_rgba(0,125,156,0.35)] hover:shadow-[0_0_20px_rgba(0,125,156,0.5)]"
           >
             Get Started
           </button>
@@ -57,7 +57,7 @@ export default function Navigation() {
             <a className="text-gray-300 hover:text-white text-sm font-medium transition-colors" href="https://github.com/zanonaa/VansGo" target="_blank" rel="noopener noreferrer">GitHub</a>
             <button type="button" 
               onClick={() => router.push("/dashboard")}
-              className="h-9 rounded-lg bg-[#007d9c] hover:bg-[#4f46e5] text-white text-sm font-bold"
+              className="h-9 rounded-lg bg-[#007d9c] hover:bg-[#00677f] text-white text-sm font-bold"
             >
               Get Started
             </button>
