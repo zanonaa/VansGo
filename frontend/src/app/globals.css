@@ -609,3 +609,31 @@ button:disabled,
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ============================================================
+   Landing — hero entrance + background blobs
+   (global prefers-reduced-motion above collapses these)
+   ============================================================ */
+.hero-enter {
+  opacity: 0;
+  animation: hero-enter 0.5s ease-out forwards;
+}
+.hero-enter-1 { animation-delay: 0.05s; }
+.hero-enter-2 { animation-delay: 0.12s; }
+.hero-enter-3 { animation-delay: 0.2s; }
+.hero-enter-4 { animation-delay: 0.3s; }
+
+@keyframes hero-enter {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Gradient orbs on the landing background (cyan family only) */
+@keyframes blob {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(40px, -30px) scale(1.05); }
+  66% { transform: translate(-30px, 30px) scale(0.97); }
+}
+.animate-blob { animation: blob 18s ease-in-out infinite; }
+.animate-blob-delayed-1 { animation: blob 22s ease-in-out infinite; animation-delay: -7s; }
+.animate-blob-delayed-2 { animation: blob 26s ease-in-out infinite; animation-delay: -14s; }

@@ -21,8 +21,8 @@ export default function LandingPage() {
         
         {/* Animated gradient orbs */}
         <div className="absolute top-0 left-1/4 w-[700px] h-[700px] bg-[#007d9c]/12 rounded-full blur-[130px] animate-blob"></div>
-        <div className="absolute top-1/3 right-1/4 w-[600px] h-[600px] bg-purple-500/10 rounded-full blur-[130px] animate-blob-delayed-1"></div>
-        <div className="absolute bottom-0 left-1/2 w-[650px] h-[650px] bg-blue-500/8 rounded-full blur-[130px] animate-blob-delayed-2"></div>
+        <div className="absolute top-1/3 right-1/4 w-[600px] h-[600px] bg-[#36bfdc]/8 rounded-full blur-[130px] animate-blob-delayed-1"></div>
+        <div className="absolute bottom-0 left-1/2 w-[650px] h-[650px] bg-[#00677f]/10 rounded-full blur-[130px] animate-blob-delayed-2"></div>
         
         {/* Vignette effect */}
         <div className="absolute inset-0" style={{
@@ -56,7 +56,7 @@ export default function LandingPage() {
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <button type="button" 
                 onClick={() => router.push("/dashboard")}
-                className="w-full sm:w-auto h-14 px-10 rounded-lg bg-[#007d9c] hover:bg-[#4f46e5] text-white text-lg font-bold transition-all shadow-[0_0_20px_rgba(99,102,241,0.5)]"
+                className="w-full sm:w-auto h-14 px-10 rounded-lg bg-[#007d9c] hover:bg-[#00677f] text-white text-lg font-bold transition-all shadow-[0_0_20px_rgba(0,125,156,0.45)]"
               >
                 Start Free
               </button>

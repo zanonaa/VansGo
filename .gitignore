@@ -144,3 +144,6 @@ dist/
 # Private local debugging scripts — never commit
 /login-debug*.cjs
 /gemini-quota-check.cjs
+
+# Playwright CLI session artifacts (local audit/debug sessions)
+.playwright-cli/

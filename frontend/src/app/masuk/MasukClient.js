@@ -114,14 +114,6 @@ export default function MasukClient({ initialAuth }) {
       <div className="landing-grid absolute inset-0 pointer-events-none" aria-hidden="true" />
       <div className="relative z-10 w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="flex justify-center mb-4">
-            <svg viewBox="0 0 32 32" className="w-12 h-12" fill="none">
-              <path d="M16 5L22 14L16 27L10 14L16 5Z" fill="#6366f1" opacity="0.9"/>
-              <path d="M10 14L16 27L10 20L6 14H10Z" fill="#6366f1" opacity="0.6"/>
-              <path d="M22 14L16 27L22 20L26 14H22Z" fill="#6366f1" opacity="0.6"/>
-              <circle cx="16" cy="9" r="2" fill="#6366f1"/>
-            </svg>
-          </div>
           <img src="/vansgo-logo.webp" alt="VansGo Logo" width="96" height="96" className="size-24 rounded-2xl mx-auto mb-4 object-contain" />
           <h1 className="text-3xl font-bold text-primary mb-2">VansGo</h1>
           <p className="text-text-muted text-sm">
@@ -223,6 +215,16 @@ export default function MasukClient({ initialAuth }) {
             ) : null}
           </div>
         </Card>
+
+        <div className="text-center mt-6">
+          <a
+            href="/landing"
+            className="inline-flex items-center gap-1 text-sm text-text-muted hover:text-primary transition-colors py-2 px-3"
+          >
+            <span className="material-symbols-outlined text-[16px]">arrow_back</span>
+            Back to home
+          </a>
+        </div>
       </div>
     </main>
   );
