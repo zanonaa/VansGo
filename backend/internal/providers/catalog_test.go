@@ -4,7 +4,7 @@ import "testing"
 
 func TestCatalog(t *testing.T) {
 	entries := Catalog()
-	if len(entries) != 163 {
+	if len(entries) != 164 {
 		t.Fatalf("snapshot count: %d", len(entries))
 	}
 	seen := map[string]bool{}

@@ -110,19 +110,6 @@ func (g *Gateway) Embeddings(w http.ResponseWriter, r *http.Request) {
 	metadata, _ := connection["providerSpecificData"].(map[string]any)
 	g.proxy(w, r, "https://api.openai.com/v1/embeddings", map[string]string{"Authorization": "Bearer " + ttsString(connection["apiKey"]), "Content-Type": "application/json"}, metadata)
 }
-func (g *Gateway) Images(w http.ResponseWriter, r *http.Request) {
-	if !g.key(r) {
-		nodeReply(w, 401, map[string]any{"error": "API key required"})
-		return
-	}
-	connection, err := g.connection(r.Context(), "openai")
-	if err != nil {
-		nodeReply(w, 404, map[string]any{"error": "No active connection"})
-		return
-	}
-	metadata, _ := connection["providerSpecificData"].(map[string]any)
-	g.proxy(w, r, "https://api.openai.com/v1/images/generations", map[string]string{"Authorization": "Bearer " + ttsString(connection["apiKey"]), "Content-Type": "application/json"}, metadata)
-}
 func (g *Gateway) Models(w http.ResponseWriter, r *http.Request) {
 	g.catalogModels(w, r)
 }

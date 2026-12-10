@@ -1,0 +1,219 @@
+package handlers
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+)
+
+// codexImagesChatModel mapeia o modelo image pedido para o par (chat model,
+// tool model) do backend Codex. O upstream só aceita image_generation com um
+// chat model no body; validação empírica (2026-12): gpt-image-* roda com
+// gpt-5.6-terra e a tool carrega o modelo image pedido; os sufixados
+// "-image" rodam no chat base com a tool gpt-image-1.5.
+func codexImagesChatModel(model string) (string, string) {
+	if strings.HasPrefix(model, "gpt-image") {
+		return "gpt-5.6-terra", model
+	}
+	if strings.HasSuffix(model, "-image") {
+		return strings.TrimSuffix(model, "-image"), "gpt-image-1.5"
+	}
+	return "gpt-5.6-terra", model
+}
+
+// codexImagesResultFromSSE extrai os base64 dos image_generation_call do SSE
+// do Codex. foldResponsesStream não serve: só guarda response.completed, e a
+// imagem chega antes, em response.output_item.done (item.result).
+func codexImagesResultFromSSE(raw []byte) ([]string, error) {
+	results := []string{}
+	var failure error
+	for _, line := range strings.Split(string(raw), "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "data:") {
+			continue
+		}
+		payload := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+		if payload == "" || payload == "[DONE]" {
+			continue
+		}
+		var event map[string]any
+		if err := json.Unmarshal([]byte(payload), &event); err != nil {
+			return nil, fmt.Errorf("Invalid provider SSE JSON: %w", err)
+		}
+		switch ttsString(event["type"]) {
+		case "response.output_item.done":
+			item, _ := event["item"].(map[string]any)
+			if ttsString(item["type"]) == "image_generation_call" {
+				if b64 := ttsString(item["result"]); b64 != "" {
+					results = append(results, b64)
+				}
+			}
+		case "response.failed", "response.incomplete":
+			response, _ := event["response"].(map[string]any)
+			message := ""
+			if errObject, ok := response["error"].(map[string]any); ok {
+				message = firstNonEmptyString(errObject["message"], errObject["code"])
+			}
+			if message == "" {
+				message = "Provider responded with an error"
+			}
+			failure = fmt.Errorf("%s", message)
+		default:
+			if event["error"] != nil {
+				failure = fmt.Errorf("Provider stream returned an error: %s", codexNestedMessage(event["error"], 0))
+			}
+		}
+	}
+	if len(results) == 0 {
+		if failure != nil {
+			return nil, failure
+		}
+		return nil, fmt.Errorf("Provider returned no image")
+	}
+	return results, nil
+}
+
+// SendCodexImages executa /v1/images/generations sobre o transporte Responses
+// do Codex: body de chat com a tool image_generation forçada (tool_choice),
+// SSE dobrado numa resposta OpenAI Images {created, data:[{b64_json}]}.
+func (t *TranslatorSend) SendCodexImages(w http.ResponseWriter, r *http.Request, provider, model string, body map[string]any) {
+	fail := func(status int, message string) {
+		nodeReply(w, status, map[string]any{"success": false, "error": message})
+	}
+	prompt := ttsString(body["prompt"])
+	if prompt == "" {
+		fail(400, "Prompt is required")
+		return
+	}
+	connections, err := t.Connections.List(r.Context(), provider, nil)
+	if err != nil {
+		fail(500, err.Error())
+		return
+	}
+	connection := comboConnectionFor(r.Context(), provider, connections)
+	if connection == nil {
+		fail(400, "No active connection for provider: "+provider)
+		return
+	}
+	usageSelected(r.Context(), connection)
+	chatModel, toolModel := codexImagesChatModel(model)
+	tool := map[string]any{"type": "image_generation", "model": toolModel}
+	// Parâmetros opcionais da Images API vão DENTRO da tool: a whitelist
+	// final codexResponsesFields removeria chaves top-level desconhecidas.
+	for _, field := range []string{"size", "quality", "background", "output_format", "output_compression", "moderation"} {
+		if value, ok := body[field]; ok && value != nil {
+			tool[field] = value
+		}
+	}
+	targetBody := map[string]any{
+		"model":       chatModel,
+		"input":       []any{map[string]any{"type": "message", "role": "user", "content": []any{map[string]any{"type": "input_text", "text": prompt}}}},
+		"tools":       []any{tool},
+		"tool_choice": map[string]any{"type": "image_generation"},
+	}
+	t.TokenSaver.Apply(r.Context(), r, targetBody, "openai-images", model, provider)
+	prepared, resolvedModel, session, err := prepareCodexBody(targetBody, chatModel, connection, r.Header)
+	if err != nil {
+		fail(400, err.Error())
+		return
+	}
+	codexPrefetchImages(r.Context(), prepared) // no-op: entrada é só texto
+	encoded, err := json.Marshal(prepared)
+	if err != nil {
+		fail(500, err.Error())
+		return
+	}
+	target, headers, err := translatorPlan(provider, resolvedModel, true, connection)
+	if err != nil {
+		fail(501, err.Error())
+		return
+	}
+	headers["Accept"] = "text/event-stream"
+	headers["session_id"] = session
+	metadata, _ := connection["providerSpecificData"].(map[string]any)
+	accountID := firstNonEmptyString(metadata["workspaceId"], metadata["chatgptAccountId"], metadata["accountId"])
+	if accountID != "" {
+		headers["ChatGPT-Account-ID"] = accountID
+	}
+	newRequest := func() (*http.Request, error) {
+		request, err := http.NewRequestWithContext(r.Context(), "POST", target, bytes.NewReader(encoded))
+		if err != nil {
+			return nil, err
+		}
+		for key, value := range headers {
+			request.Header.Set(key, value)
+		}
+		return request, nil
+	}
+	client, relay, cleanup, err := connectionHTTP(r.Context(), metadata, t.GetPool, t.Client)
+	if err != nil {
+		fail(500, err.Error())
+		return
+	}
+	defer cleanup()
+	refreshTried := false
+	for {
+		request, err := newRequest()
+		if err != nil {
+			fail(500, err.Error())
+			return
+		}
+		if err := rewriteConnectionRelay(request, relay); err != nil {
+			fail(500, err.Error())
+			return
+		}
+		response, err := client.Do(request)
+		if err != nil {
+			fail(500, err.Error())
+			return
+		}
+		if (response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden) && !refreshTried {
+			refreshTried = true
+			patch, refreshErr := t.refreshConnection(r.Context(), provider, connection)
+			if refreshErr != nil {
+				response.Body.Close()
+				fail(500, refreshErr.Error())
+				return
+			}
+			if patch != nil {
+				response.Body.Close()
+				if ttsString(connection["apiKey"]) == "" {
+					headers["Authorization"] = "Bearer " + ttsString(patch["accessToken"])
+				}
+				continue
+			}
+		}
+		if response.StatusCode < 200 || response.StatusCode >= 300 {
+			details, _ := io.ReadAll(response.Body)
+			response.Body.Close()
+			nodeReply(w, response.StatusCode, map[string]any{"success": false, "error": fmt.Sprintf("Provider error: %d", response.StatusCode), "details": string(details)})
+			return
+		}
+		if isHTMLContentType(response.Header.Get("Content-Type")) {
+			response.Body.Close()
+			fail(502, fmt.Sprintf("Provider %s returned HTML instead of a chat response", provider))
+			return
+		}
+		raw, err := io.ReadAll(response.Body)
+		response.Body.Close()
+		if err != nil {
+			fail(502, err.Error())
+			return
+		}
+		results, parseErr := codexImagesResultFromSSE(raw)
+		if parseErr != nil {
+			fail(502, parseErr.Error())
+			return
+		}
+		data := make([]any, 0, len(results))
+		for _, result := range results {
+			data = append(data, map[string]any{"b64_json": result})
+		}
+		nodeReply(w, http.StatusOK, map[string]any{"created": time.Now().Unix(), "data": data})
+		return
+	}
+}
