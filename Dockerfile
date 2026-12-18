@@ -81,16 +81,31 @@ RUN apt-get update && apt-get install -y --no-install-recommends gosu ca-certifi
 # headroom_process.go) spawn/gerencia o proxy no boot — sem sidecar. O
 # processo só existe quando o dashboard liga o toggle: RAM extra só quando
 # ativo, o peso fica no disco da imagem.
+# Slimming medido (2026-12-18, teste de proxy boot + chat real através do
+# proxy → upstream OK): litellm (159MB) é dependência opcional usada só
+# para precificar tokens — import lazy com fallback graciosamente degradado
+# (headroom/proxy/cost.py usa find_spec/try-import); boto3/botocore (35MB)
+# pertencem ao extra 'bedrock', não presente no requirements.in. Sem eles,
+# savings=none para modelos custom — que litellm não sabia precificar de
+# qualquer forma. __pycache__/tests das libs são peso morto. O smoke final
+# espelha o boot-check do upstream (cli/proxy.py ensure_proxy_dependencies):
+# se um upgrade do headroom-ai tornar algum módulo removido obrigatório,
+# o build falha aqui em vez de quebrar o proxy em produção. transformers/
+# onnxruntime/numpy NÃO podem sair: exigidos pelo boot-check do upstream.
 COPY --from=rtk-builder /out/rtk /usr/local/bin/rtk
 COPY --from=rtk-builder /out/LICENSE /usr/share/licenses/rtk/LICENSE
 COPY --from=token-savers /opt/token-savers /opt/token-savers
 COPY docker/headroom/requirements.txt /opt/headroom/requirements.txt
 RUN python3 -m venv /opt/headroom-venv \
   && /opt/headroom-venv/bin/pip install --no-cache-dir --require-hashes -r /opt/headroom/requirements.txt \
-  && ln -s /opt/headroom-venv/bin/headroom /usr/local/bin/headroom \
+  && /opt/headroom-venv/bin/pip uninstall -y -q litellm boto3 botocore s3transfer jmespath \
+  && find /opt/headroom-venv -type d -name "__pycache__" -prune -exec rm -rf {} + \
+  && find /opt/headroom-venv -type d \( -name tests -o -name test \) -prune -exec rm -rf {} + \
+  && ln -sf /opt/headroom-venv/bin/headroom /usr/local/bin/headroom \
   && test -x /opt/headroom-venv/bin/headroom \
   && chown -R app:app /opt/headroom-venv /opt/headroom \
-  && rm /opt/headroom/requirements.txt
+  && rm /opt/headroom/requirements.txt \
+  && /opt/headroom-venv/bin/python -c "from headroom.cli.proxy import ensure_proxy_dependencies as e; e()"
 COPY --from=go-builder /out/vansgo /app/vansgo
 COPY --from=spa-builder /app/frontend/dist /app/spa
 COPY docker/entrypoint.sh /entrypoint.sh
