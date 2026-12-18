@@ -3,8 +3,12 @@ package handlers
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
+	"mime"
+	"mime/multipart"
 	"net/http"
 	"strings"
 	"time"
@@ -37,6 +41,39 @@ func (g *Gateway) Images(w http.ResponseWriter, r *http.Request) {
 		nodeReply(w, 400, map[string]any{"error": "Invalid JSON body"})
 		return
 	}
+	g.imagesDispatch(w, r, key, body)
+}
+
+// ImagesEdits é a frente de /v1/images/edits (edição/combinação de imagens de
+// entrada). Aceita multipart/form-data — o formato que o cliente opencode
+// (protocolo openai-images) usa, com partes image[]/image e mask — e JSON
+// com "image"/"images". O body é normalizado e cai no mesmo dispatch do
+// generations (combo, ACL e providers).
+func (g *Gateway) ImagesEdits(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	key, ok := g.modelAuth(w, r)
+	if !ok {
+		return
+	}
+	if !gatewayPermission(key, "allowedKinds", "image") {
+		g.webError(w, 403, "Image requests are not allowed for this API key")
+		return
+	}
+	if g.Send == nil {
+		g.NotPorted(w, r)
+		return
+	}
+	body, err := imagesEditsBody(r)
+	if err != nil {
+		nodeReply(w, 400, map[string]any{"error": err.Error()})
+		return
+	}
+	g.imagesDispatch(w, r, key, body)
+}
+
+// imagesDispatch é o roteamento comum de generations/edits: prefixo combo,
+// ACL de provider e switch por provider. Preserva o requestDetails do chat.
+func (g *Gateway) imagesDispatch(w http.ResponseWriter, r *http.Request, key map[string]any, body map[string]any) {
 	// Paridade com o chat: "combo/<nome>" é prefixo só de listagem.
 	if model := ttsString(body["model"]); strings.HasPrefix(model, "combo/") {
 		body["model"] = strings.TrimPrefix(model, "combo/")
@@ -92,6 +129,87 @@ func (g *Gateway) imagesOpenAIProxy(w http.ResponseWriter, r *http.Request) {
 	}
 	metadata, _ := connection["providerSpecificData"].(map[string]any)
 	g.proxy(w, r, "https://api.openai.com/v1/images/generations", map[string]string{"Authorization": "Bearer " + ttsString(connection["apiKey"]), "Content-Type": "application/json"}, metadata)
+}
+
+// imagesEditsBody normaliza o corpo de /images/edits: multipart/form-data
+// (partes image/image[]/mask + campos de texto) vira o mesmo mapa JSON que o
+// generations usa, com "images" como lista de data URIs. JSON passa direto
+// pelo poolInput (codexImageInputs aceita os formatos image/images).
+func imagesEditsBody(r *http.Request) (map[string]any, error) {
+	mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if !strings.HasPrefix(mediaType, "multipart/") {
+		return poolInput(r)
+	}
+	if err := r.ParseMultipartForm(codexImageMaxBytes); err != nil {
+		return nil, fmt.Errorf("invalid multipart form: %w", err)
+	}
+	defer func() {
+		if r.MultipartForm != nil {
+			r.MultipartForm.RemoveAll()
+		}
+	}()
+	body := map[string]any{}
+	for _, field := range []string{"model", "prompt", "n", "size", "quality", "background", "output_format", "output_compression", "moderation", "input_fidelity"} {
+		if value := r.FormValue(field); value != "" {
+			body[field] = value
+		}
+	}
+	files := append([]*multipart.FileHeader{}, r.MultipartForm.File["image"]...)
+	files = append(files, r.MultipartForm.File["image[]"]...)
+	images := make([]any, 0, len(files))
+	for _, header := range files {
+		data, err := readFilePart(header)
+		if err != nil {
+			return nil, err
+		}
+		images = append(images, imageDataURI(data, header.Header.Get("Content-Type")))
+	}
+	if len(images) > 0 {
+		body["images"] = images
+	}
+	if masks := r.MultipartForm.File["mask"]; len(masks) > 0 {
+		data, err := readFilePart(masks[0])
+		if err != nil {
+			return nil, err
+		}
+		body["mask"] = imageDataURI(data, masks[0].Header.Get("Content-Type"))
+	}
+	if ttsString(body["prompt"]) == "" {
+		return nil, fmt.Errorf("Prompt is required")
+	}
+	if ttsString(body["model"]) == "" {
+		return nil, fmt.Errorf("Model is required")
+	}
+	return body, nil
+}
+
+func readFilePart(header *multipart.FileHeader) ([]byte, error) {
+	file, err := header.Open()
+	if err != nil {
+		return nil, fmt.Errorf("failed to read image part: %w", err)
+	}
+	defer file.Close()
+	data, err := io.ReadAll(file)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read image part: %w", err)
+	}
+	if len(data) > codexImageMaxBytes {
+		return nil, fmt.Errorf("image part exceeds %d bytes", codexImageMaxBytes)
+	}
+	return data, nil
+}
+
+// imageDataURI empacota bytes de imagem num data URI, usando o Content-Type
+// da parte quando útil e detectando pelos magic bytes caso contrário.
+func imageDataURI(data []byte, contentType string) string {
+	sniffed := codexImageMime(data)
+	if sniffed == "" {
+		sniffed = "image/png"
+	}
+	if declared, _, _ := mime.ParseMediaType(contentType); strings.HasPrefix(declared, "image/") {
+		sniffed = declared
+	}
+	return "data:" + sniffed + ";base64," + base64.StdEncoding.EncodeToString(data)
 }
 
 // imagesCombo espelha o chatCombo (open-sse/services/combo.js) para combos

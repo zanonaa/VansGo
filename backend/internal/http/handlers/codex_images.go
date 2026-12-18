@@ -2,6 +2,8 @@ package handlers
 
 import (
 	"bytes"
+	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -77,9 +79,82 @@ func codexImagesResultFromSSE(raw []byte) ([]string, error) {
 	return results, nil
 }
 
-// SendCodexImages executa /v1/images/generations sobre o transporte Responses
-// do Codex: body de chat com a tool image_generation forçada (tool_choice),
-// SSE dobrado numa resposta OpenAI Images {created, data:[{b64_json}]}.
+// codexImageInputs extrai e normaliza as imagens de entrada de um request de
+// edição/combinação. Aceita o campo "image" (string ou lista) e o "images"
+// (lista); cada entrada pode ser data URI, base64 cru, URL http(s) ou objeto
+// {image_url: ...}. URLs remotas são baixadas para data URI porque o backend
+// do Codex não baixa imagens; file_id não é suportado.
+func codexImageInputs(ctx context.Context, body map[string]any) ([]string, error) {
+	raws := []any{}
+	if value := body["image"]; value != nil {
+		switch item := value.(type) {
+		case []any:
+			raws = append(raws, item...)
+		default:
+			raws = append(raws, item)
+		}
+	}
+	if values, ok := body["images"].([]any); ok {
+		raws = append(raws, values...)
+	}
+	if len(raws) == 0 {
+		return nil, nil
+	}
+	if len(raws) > 16 {
+		return nil, fmt.Errorf("too many input images (max 16)")
+	}
+	images := make([]string, 0, len(raws))
+	for _, raw := range raws {
+		reference := ""
+		switch item := raw.(type) {
+		case string:
+			reference = strings.TrimSpace(item)
+		case map[string]any:
+			switch url := item["image_url"].(type) {
+			case string:
+				reference = strings.TrimSpace(url)
+			case map[string]any:
+				reference = strings.TrimSpace(ttsString(url["url"]))
+			}
+			if reference == "" {
+				reference = strings.TrimSpace(firstNonEmptyString(item["url"], item["b64_json"]))
+			}
+			if reference == "" && item["file_id"] != nil {
+				return nil, fmt.Errorf("image file_id is not supported; send the image bytes or a URL")
+			}
+		default:
+			return nil, fmt.Errorf("invalid image entry type %T", raw)
+		}
+		if reference == "" {
+			return nil, fmt.Errorf("image entry without data or URL")
+		}
+		switch {
+		case strings.HasPrefix(reference, "data:"):
+			images = append(images, reference)
+		case strings.HasPrefix(reference, "http://"), strings.HasPrefix(reference, "https://"):
+			fetched := codexFetchImageDataURI(ctx, reference)
+			if fetched == "" {
+				return nil, fmt.Errorf("failed to fetch input image from URL (blocked, private or unreachable)")
+			}
+			images = append(images, fetched)
+		default:
+			decoded, err := base64.StdEncoding.DecodeString(reference)
+			if err != nil {
+				if decoded, err = base64.RawStdEncoding.DecodeString(reference); err != nil {
+					return nil, fmt.Errorf("input image is neither a data URI, a URL nor valid base64")
+				}
+			}
+			images = append(images, imageDataURI(decoded, ""))
+		}
+	}
+	return images, nil
+}
+
+// SendCodexImages executa /v1/images/generations e /v1/images/edits sobre o
+// transporte Responses do Codex: body de chat com a tool image_generation
+// forçada (tool_choice), SSE dobrado numa resposta OpenAI Images
+// {created, data:[{b64_json}]}. Imagens de entrada (edição/combinação) entram
+// como partes input_image no input do usuário, ao lado do prompt.
 func (t *TranslatorSend) SendCodexImages(w http.ResponseWriter, r *http.Request, provider, model string, body map[string]any) {
 	fail := func(status int, message string) {
 		nodeReply(w, status, map[string]any{"success": false, "error": message})
@@ -87,6 +162,11 @@ func (t *TranslatorSend) SendCodexImages(w http.ResponseWriter, r *http.Request,
 	prompt := ttsString(body["prompt"])
 	if prompt == "" {
 		fail(400, "Prompt is required")
+		return
+	}
+	images, err := codexImageInputs(r.Context(), body)
+	if err != nil {
+		fail(400, err.Error())
 		return
 	}
 	connections, err := t.Connections.List(r.Context(), provider, nil)
@@ -104,14 +184,19 @@ func (t *TranslatorSend) SendCodexImages(w http.ResponseWriter, r *http.Request,
 	tool := map[string]any{"type": "image_generation", "model": toolModel}
 	// Parâmetros opcionais da Images API vão DENTRO da tool: a whitelist
 	// final codexResponsesFields removeria chaves top-level desconhecidas.
-	for _, field := range []string{"size", "quality", "background", "output_format", "output_compression", "moderation"} {
+	for _, field := range []string{"size", "quality", "background", "output_format", "output_compression", "moderation", "input_fidelity"} {
 		if value, ok := body[field]; ok && value != nil {
 			tool[field] = value
 		}
 	}
+	// Entrada multimodal: prompt + imagens de referência (edição/combinação).
+	content := []any{map[string]any{"type": "input_text", "text": prompt}}
+	for _, image := range images {
+		content = append(content, map[string]any{"type": "input_image", "image_url": image, "detail": "auto"})
+	}
 	targetBody := map[string]any{
 		"model":       chatModel,
-		"input":       []any{map[string]any{"type": "message", "role": "user", "content": []any{map[string]any{"type": "input_text", "text": prompt}}}},
+		"input":       []any{map[string]any{"type": "message", "role": "user", "content": content}},
 		"tools":       []any{tool},
 		"tool_choice": map[string]any{"type": "image_generation"},
 	}
@@ -121,7 +206,7 @@ func (t *TranslatorSend) SendCodexImages(w http.ResponseWriter, r *http.Request,
 		fail(400, err.Error())
 		return
 	}
-	codexPrefetchImages(r.Context(), prepared) // no-op: entrada é só texto
+	codexPrefetchImages(r.Context(), prepared) // imagens já entram como data URI; no-op na prática
 	encoded, err := json.Marshal(prepared)
 	if err != nil {
 		fail(500, err.Error())
