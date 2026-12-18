@@ -254,3 +254,38 @@ func TestImagesEditsRequiresAuth(t *testing.T) {
 	}
 	_ = key
 }
+
+func editsModerationSSE() string {
+	return "event: response.created\n" +
+		"data: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_mod\",\"status\":\"in_progress\"}}\n\n" +
+		"event: response.output_item.done\n" +
+		"data: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"id\":\"igc_1\",\"type\":\"image_generation_call\",\"status\":\"failed\",\"error\":{\"type\":\"image_generation_user_error\",\"code\":\"moderation_blocked\",\"message\":\"Your request was rejected by the safety system.\",\"moderation_details\":{\"categories\":[\"other\"],\"moderation_stage\":\"output\"}}}}\n\n" +
+		"event: response.output_item.done\n" +
+		"data: {\"type\":\"response.output_item.done\",\"output_index\":1,\"item\":{\"id\":\"msg_1\",\"type\":\"message\",\"status\":\"completed\"}}\n\n" +
+		"data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_mod\",\"status\":\"completed\"}}\n\n" +
+		"data: [DONE]\n\n"
+}
+
+func TestImagesEditsModerationBlockedFailsFast(t *testing.T) {
+	db, key := codexTestConnection(t)
+	upstream := editsModerationSSE()
+	requests := 0
+	send := &TranslatorSend{Connections: database.Connections{DB: db}, Client: &http.Client{Transport: kiroImportTransport(func(r *http.Request) (*http.Response, error) {
+		requests++
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(upstream))}, nil
+	})}}
+	g := &Gateway{DB: db, Send: send}
+	request := editsMultipartRequest(t, "cx/gpt-image-1.5", "edite", [][]byte{editsPNGBytes}, nil)
+	request.Header.Set("Authorization", "Bearer "+key)
+	w := httptest.NewRecorder()
+	g.ImagesEdits(w, request)
+	if w.Code != 422 {
+		t.Fatalf("status: %d %s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(w.Body.String(), "content-blocked") || !strings.Contains(w.Body.String(), "moderation_blocked") {
+		t.Fatalf("message: %s", w.Body.String())
+	}
+	if requests != 1 {
+		t.Fatalf("combo deve interromper na moderação; chamadas upstream: %d", requests)
+	}
+}

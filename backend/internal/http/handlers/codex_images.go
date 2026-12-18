@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -27,9 +28,21 @@ func codexImagesChatModel(model string) (string, string) {
 	return "gpt-5.6-terra", model
 }
 
+// codexImageModerationError marca falha de moderação do upstream (saída
+// bloqueada pelo safety system) para propagar ao cliente e abortar o
+// fallback do combo sem insistir na mesma recusa.
+type codexImageModerationError struct {
+	code    string
+	message string
+}
+
+func (e *codexImageModerationError) Error() string { return e.message }
+
 // codexImagesResultFromSSE extrai os base64 dos image_generation_call do SSE
 // do Codex. foldResponsesStream não serve: só guarda response.completed, e a
-// imagem chega antes, em response.output_item.done (item.result).
+// imagem chega antes, em response.output_item.done (item.result). Itens com
+// status failed (ex.: moderação de saída) viram falha tipada em vez de um
+// genérico "no image".
 func codexImagesResultFromSSE(raw []byte) ([]string, error) {
 	results := []string{}
 	var failure error
@@ -52,6 +65,21 @@ func codexImagesResultFromSSE(raw []byte) ([]string, error) {
 			if ttsString(item["type"]) == "image_generation_call" {
 				if b64 := ttsString(item["result"]); b64 != "" {
 					results = append(results, b64)
+				}
+				if itemErr, ok := item["error"].(map[string]any); ok {
+					code := ttsString(itemErr["code"])
+					message := firstNonEmptyString(itemErr["message"], itemErr["type"])
+					if code == "" && message == "" {
+						continue
+					}
+					if message == "" {
+						message = "image generation item failed upstream"
+					}
+					if strings.Contains(strings.ToLower(code), "moderation") {
+						failure = &codexImageModerationError{code: code, message: fmt.Sprintf("content-blocked: upstream image moderation rejected the output (%s): %s", code, message)}
+					} else {
+						failure = fmt.Errorf("%s: %s", code, message)
+					}
 				}
 			}
 		case "response.failed", "response.incomplete":
@@ -291,6 +319,14 @@ func (t *TranslatorSend) SendCodexImages(w http.ResponseWriter, r *http.Request,
 		}
 		results, parseErr := codexImagesResultFromSSE(raw)
 		if parseErr != nil {
+			var moderationErr *codexImageModerationError
+			if errors.As(parseErr, &moderationErr) {
+				// 422 com marcador "content-blocked": a mensagem entra no corpo
+				// e o imagesCombo reconhece o marcador em comboNoFallbackTexts,
+				// interrompendo a cadeia sem repetir a mesma recusa.
+				fail(422, parseErr.Error())
+				return
+			}
 			fail(502, parseErr.Error())
 			return
 		}
