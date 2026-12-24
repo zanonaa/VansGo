@@ -21,15 +21,6 @@ export default {
     authType: "apikey",
     authHeader: "xi-api-key",
     format: "elevenlabs",
-    models: [
-      {
-        id: "eleven_multilingual_v2",
-        name: "Eleven Multilingual v2"
-      },
-      {
-        id: "eleven_turbo_v2_5",
-        name: "Eleven Turbo v2.5"
-      }
-    ]
+  models: [],
   }
 };

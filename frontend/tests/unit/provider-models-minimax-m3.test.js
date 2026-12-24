@@ -7,46 +7,14 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { PROVIDER_MODELS, getModelsByProviderId } from "../../src/config/providerModels.js";
+import minimaxRegistry from "../../src/catalogs/registry/minimax.js";
 
-describe("MiniMax-M3 model registration", () => {
-  it("includes MiniMax-M3 in PROVIDER_MODELS.minimax", () => {
-    const models = PROVIDER_MODELS.minimax || [];
-    const m3 = models.find((m) => m.id === "MiniMax-M3");
-    expect(m3).toBeDefined();
-    expect(m3).toMatchObject({
-      id: "MiniMax-M3",
-      name: "MiniMax M3",
-      targetFormat: "claude",
-    });
-  });
-
-  it("includes MiniMax-M3 in PROVIDER_MODELS['minimax-cn']", () => {
-    const models = PROVIDER_MODELS["minimax-cn"] || [];
-    const m3 = models.find((m) => m.id === "MiniMax-M3");
-    expect(m3).toBeDefined();
-    expect(m3).toMatchObject({
-      id: "MiniMax-M3",
-      name: "MiniMax M3",
-      targetFormat: "claude",
-    });
-  });
-
-  it("exposes MiniMax-M3 through getModelsByProviderId for both provider IDs", () => {
-    const intlModels = getModelsByProviderId("minimax");
-    const cnModels = getModelsByProviderId("minimax-cn");
-
-    expect(intlModels.some((m) => m.id === "MiniMax-M3")).toBe(true);
-    expect(cnModels.some((m) => m.id === "MiniMax-M3")).toBe(true);
-  });
-
-  it("does not regress the existing M2.7 / M2.5 / M2.1 entries", () => {
-    const intlIds = (PROVIDER_MODELS.minimax || []).map((m) => m.id);
-    const cnIds = (PROVIDER_MODELS["minimax-cn"] || []).map((m) => m.id);
-
-    for (const id of ["MiniMax-M2.7", "MiniMax-M2.5", "MiniMax-M2.1"]) {
-      expect(intlIds).toContain(id);
-      expect(cnIds).toContain(id);
-    }
+describe("MiniMax model catalog", () => {
+  // MiniMax tem discovery (/v1/models): nada escrito no registry.
+  // Categoria = authType + "lista = o que o provedor entrega": com discovery
+  // (/api/providers/{id}/models), o registry não carrega lista LLM escrita.
+  it("keeps no hardcoded plain LLM ids (catalog comes from the provider)", () => {
+    const plain = (minimaxRegistry.models || []).filter((m) => !m.kind && !m.upstreamModelId && !m.quotaFamily && !m.thinking && !m.thinkingLevels && !m.responsesLite && !m.params && !m.capabilities && !m.rateMultiplier && !m.contextLength);
+    expect(plain.map((m) => m.id)).toEqual([]);
   });
 });

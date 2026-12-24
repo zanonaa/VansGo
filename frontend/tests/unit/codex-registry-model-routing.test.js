@@ -1,72 +1,27 @@
-/**
- * Tests for #4202 and #4405
- *
- * #4202 — Codex registry has ghost models (always HTTP 400) and is missing
- *   gpt-daybreak-blue-latest / gpt-reserve.
- *   Fix: remove gpt-5.4/mini/spark entries + gpt-5.4-image; add gpt-daybreak-blue-latest and gpt-reserve.
- *
- * #4405 — Bare Codex model slugs (e.g. gpt-5.6-terra from the CLI /model picker)
- *   routed to provider "openai" instead of "codex", causing 404 for users without
- *   an OpenAI API key connection.
- *   Fix: add codex-specific gpt-5.x / gpt-6.x / gpt-daybreak-* / gpt-reserve* rules
- *   to MODEL_PREFIX_PROVIDERS before the generic gpt-* → openai rule.
- */
-
 import { describe, it, expect } from "vitest";
-import fs from "fs";
-import path from "path";
+import codex from "../../src/catalogs/registry/codex.js";
 
-// ── #4202 Registry checks ────────────────────────────────────────────────────
-
-const codexSrc = fs.readFileSync(
-  path.resolve(__dirname, "../../src/catalogs/registry/codex.js"),
-  "utf-8"
-);
-
-describe("Codex registry — ghost models removed (#4202)", () => {
-  it("gpt-5.4 is removed", () => {
-    // Match only a standalone entry, not inside gpt-5.4-mini or gpt-5.45 etc.
-    expect(codexSrc).not.toMatch(/id:\s*"gpt-5\.4"/);
+// #4202 — the registry used to carry the whole Codex catalog by hand (and
+// "ghost" models that ChatGPT Plus accounts can't use). Codex has live
+// discovery (/codex/models with the CLI identity), so the catalog now comes
+// from the provider: the registry keeps ONLY entries with metadata the
+// provider does not deliver (upstreamModelId / quotaFamily — VansGo routing).
+describe("Codex registry (#4202)", () => {
+  it("keeps no hardcoded plain LLM ids (catalog comes from the provider)", () => {
+    const plain = (codex.models || []).filter((m) => !m.kind && !m.upstreamModelId && !m.quotaFamily && !m.thinking && !m.thinkingLevels && !m.responsesLite && !m.params && !m.capabilities && !m.rateMultiplier && !m.contextLength);
+    expect(plain.map((m) => m.id)).toEqual([]);
   });
 
-  it("gpt-5.4-mini is removed", () => {
-    expect(codexSrc).not.toMatch(/id:\s*"gpt-5\.4-mini"/);
-  });
-
-  it("gpt-5.3-codex-spark is removed", () => {
-    expect(codexSrc).not.toMatch(/id:\s*"gpt-5\.3-codex-spark"/);
-  });
-
-  it("gpt-5.4-image is removed", () => {
-    expect(codexSrc).not.toMatch(/id:\s*"gpt-5\.4-image"/);
+  it("entries that stay carry routing metadata the provider doesn't deliver", () => {
+    for (const m of codex.models || []) {
+      // upstreamModelId/quotaFamily = roteamento; thinkingLevels/responsesLite = como o VansGo chama.
+      // kind = mídia (o provedor não lista tts/imagem); os demais = config do VansGo.
+      expect(Boolean(m.kind || m.upstreamModelId || m.quotaFamily || m.thinkingLevels || m.responsesLite || m.params), `${m.id} should carry VansGo-side metadata or kind`).toBe(true);
+    }
   });
 });
 
-describe("Codex registry — new models added (#4202)", () => {
-  it("gpt-daybreak-blue-latest is present", () => {
-    expect(codexSrc).toContain('"gpt-daybreak-blue-latest"');
-  });
-
-  it("gpt-reserve is present", () => {
-    expect(codexSrc).toContain('"gpt-reserve"');
-  });
-});
-
-describe("Codex registry — still-live models kept (#4202 regression guard)", () => {
-  it("gpt-5.5 still present", () => {
-    expect(codexSrc).toContain('"gpt-5.5"');
-  });
-
-  it("gpt-5.6-terra still present", () => {
-    expect(codexSrc).toContain('"gpt-5.6-terra"');
-  });
-
-  it("gpt-6-astra still present", () => {
-    expect(codexSrc).toContain('"gpt-6-astra"');
-  });
-});
-
-// ── #4405 Model prefix routing ───────────────────────────────────────────────
+// ── #4405 Model prefix routing ──────────────────────────────────────────────
 // Replicate MODEL_PREFIX_PROVIDERS logic from open-sse/services/model.js
 
 const MODEL_PREFIX_PROVIDERS = [
@@ -92,43 +47,33 @@ describe("inferProviderFromModelName — Codex gpt-* models route to codex (#440
   it("gpt-5.6-terra → codex", () => {
     expect(inferProvider("gpt-5.6-terra")).toBe("codex");
   });
-
   it("gpt-5.6-sol → codex", () => {
     expect(inferProvider("gpt-5.6-sol")).toBe("codex");
   });
-
   it("gpt-5.5 → codex", () => {
     expect(inferProvider("gpt-5.5")).toBe("codex");
   });
-
   it("gpt-6-astra → codex", () => {
     expect(inferProvider("gpt-6-astra")).toBe("codex");
   });
-
   it("gpt-daybreak-blue-latest → codex", () => {
     expect(inferProvider("gpt-daybreak-blue-latest")).toBe("codex");
   });
-
   it("gpt-reserve → codex", () => {
     expect(inferProvider("gpt-reserve")).toBe("codex");
   });
-
   it("gpt-4o → openai (standard model not affected)", () => {
     expect(inferProvider("gpt-4o")).toBe("openai");
   });
-
   it("gpt-4-turbo → openai (standard model not affected)", () => {
     expect(inferProvider("gpt-4-turbo")).toBe("openai");
   });
-
   it("gpt-3.5-turbo → openai (standard model not affected)", () => {
     expect(inferProvider("gpt-3.5-turbo")).toBe("openai");
   });
-
   it("claude-opus-5 → anthropic (regression guard)", () => {
     expect(inferProvider("claude-opus-5")).toBe("anthropic");
   });
-
   it("codex-auto-review → codex (regression guard)", () => {
     expect(inferProvider("codex-auto-review")).toBe("codex");
   });

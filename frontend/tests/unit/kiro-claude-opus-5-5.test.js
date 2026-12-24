@@ -12,6 +12,7 @@
 
 import { describe, it, expect } from "vitest";
 import { getCapabilitiesForModel } from "../../src/catalogs/capabilities.js";
+import kiro from "../../src/catalogs/registry/kiro.js";
 import fs from "fs";
 import path from "path";
 
@@ -21,24 +22,13 @@ const kiroSrc = fs.readFileSync(
 );
 
 describe("Kiro registry — claude-opus-5.5 (#4410)", () => {
-  it("includes claude-opus-5.5 in kiro registry", () => {
-    expect(kiroSrc).toContain('"claude-opus-5.5"');
-  });
-
-  it("includes claude-opus-5.5-thinking in kiro registry", () => {
-    expect(kiroSrc).toContain('"claude-opus-5.5-thinking"');
-  });
-
-  it("includes claude-opus-5.5-agentic in kiro registry", () => {
-    expect(kiroSrc).toContain('"claude-opus-5.5-agentic"');
-  });
-
-  it("includes claude-opus-5.5-thinking-agentic in kiro registry", () => {
-    expect(kiroSrc).toContain('"claude-opus-5.5-thinking-agentic"');
-  });
-
-  it("claude-opus-5 still present (regression guard)", () => {
-    expect(kiroSrc).toContain('"claude-opus-5"');
+  // Kiro tem discovery: a lista de modelos vem do provedor; o registry só
+  // carrega o que o provedor não entrega (nada aqui).
+  // Categoria = authType + "lista = o que o provedor entrega": com discovery
+  // (/api/providers/{id}/models), o registry não carrega lista LLM escrita.
+  it("keeps no hardcoded plain LLM ids (catalog comes from the provider)", () => {
+    const plain = (kiro.models || []).filter((m) => !m.kind && !m.upstreamModelId && !m.quotaFamily && !m.thinking && !m.thinkingLevels && !m.responsesLite && !m.params && !m.capabilities && !m.rateMultiplier && !m.contextLength);
+    expect(plain.map((m) => m.id)).toEqual([]);
   });
 });
 

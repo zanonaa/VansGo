@@ -358,275 +358,34 @@ export function getRemainingPercentage(quota) {
 }
 
 /**
- * Parse provider-specific quota structures into normalized array
- * @param {string} provider - Provider name (github, antigravity, codex, kiro, claude)
- * @param {Object} data - Raw quota data from provider
- * @returns {Array<Object>} Normalized quota objects with { name, used, total, resetAt }
+ * Project the backend's canonical quota format onto the row shape the cards
+ * render. ONE path for every provider — the backend already normalized the
+ * dialects (map vs array, remaining/remainingPercentage/remainingFraction,
+ * resetAt/resetTime/reset_at, prepaid credit vs usage window).
+ *
+ * Canonical row (usage_canonical.go): { key, name, kind: "window"|"credit",
+ * used, total, remaining (0–100), resetAt (RFC3339|null), unlimited,
+ * recurring, currency? }. This function only renames `kind === "credit"` into
+ * the `isCreditBalance` flag the table already understands.
+ *
+ * @param {string} provider - Unused; kept for the call site's signature.
+ * @param {Object} data - Raw payload from /api/usage/{id}
+ * @returns {Array<Object>} Normalized rows with { name, used, total, remaining, resetAt }
  */
 export function parseQuotaData(provider, data) {
   if (!data || typeof data !== "object") return [];
-
-  const normalizedQuotas = [];
-
-  try {
-    switch (provider.toLowerCase()) {
-      case "github":
-        if (data.quotas) {
-          Object.entries(data.quotas).forEach(([name, quota]) => {
-            normalizedQuotas.push({
-              name,
-              used: quota.used || 0,
-              total: quota.total || 0,
-              resetAt: quota.resetAt || null,
-            });
-          });
-        }
-        break;
-
-      case "antigravity":
-        if (data.quotas) {
-          Object.entries(data.quotas).forEach(([modelKey, quota]) => {
-            normalizedQuotas.push({
-              name: quota.displayName || modelKey,
-              modelKey: modelKey, // Keep modelKey for sorting
-              used: quota.used || 0,
-              total: quota.total || 0,
-              resetAt: quota.resetAt || null,
-              remainingPercentage: quota.remainingPercentage,
-              unlimited: quota.unlimited === true,
-            });
-          });
-        }
-        break;
-
-      case "codex":
-        if (data.quotas) {
-          Object.entries(data.quotas).forEach(([quotaType, quota]) => {
-            let displayName = quotaType;
-            if (quotaType === "spark_session") displayName = "Spark (5h)";
-            else if (quotaType === "spark_weekly") displayName = "Spark (Weekly)";
-            else if (quotaType === "session") displayName = "5h";
-            else if (quotaType === "weekly") displayName = "Weekly";
-            else if (quotaType === "review_session") displayName = "Review (5h)";
-            else if (quotaType === "review_weekly") displayName = "Review (Weekly)";
-
-            normalizedQuotas.push({
-              name: displayName,
-              quotaType,
-              used: quota.used || 0,
-              total: quota.total || 0,
-              remaining: quota.remaining,
-              resetAt: quota.resetAt || null,
-            });
-          });
-        }
-        break;
-
-      case "kiro":
-        if (data.quotas) {
-          Object.entries(data.quotas).forEach(([quotaType, quota]) => {
-            normalizedQuotas.push({
-              name: quotaType,
-              used: quota.used || 0,
-              total: quota.total || 0,
-              resetAt: quota.resetAt || null,
-            });
-          });
-        }
-        break;
-
-      case "qoder":
-        // Qoder ships a `user` quota and (optionally) an `organization`
-        // quota, both with same shape: {total, used, remaining, unit, resetAt}.
-        // Skip an organization bucket when its total is 0 — most personal
-        // Qoder accounts won't have one and rendering "0/0" is misleading.
-        // Don't forward Qoder's `remaining` field: it's an absolute credit
-        // count, but getRemainingPercentage / QuotaTable interpret
-        // `remaining` as a 0-100 percentage and would render 348 credits
-        // as "348%". The percentage is computed from used/total instead.
-        if (data.quotas) {
-          Object.entries(data.quotas).forEach(([quotaType, quota]) => {
-            if (quotaType === "organization" && (!quota || (Number(quota.total) || 0) === 0)) {
-              return;
-            }
-            normalizedQuotas.push({
-              name: quotaType === "user" ? "Personal" : quotaType === "organization" ? "Organization" : quotaType,
-              used: quota.used || 0,
-              total: quota.total || 0,
-              unit: quota.unit,
-              resetAt: quota.resetAt || null,
-            });
-          });
-        }
-        break;
-
-      case "claude":
-        if (data.message) {
-          // Handle error message case
-          normalizedQuotas.push({
-            name: "error",
-            used: 0,
-            total: 0,
-            resetAt: null,
-            message: data.message,
-          });
-        } else if (data.quotas) {
-          Object.entries(data.quotas).forEach(([name, quota]) => {
-            normalizedQuotas.push({
-              name,
-              used: quota.used || 0,
-              total: quota.total || 0,
-              resetAt: quota.resetAt || null,
-            });
-          });
-        }
-        break;
-
-      case "vercel-ai-gateway":
-        // Vercel returns currency credit balance, not request quotas.
-        // The 'Remaining (USD)' row needs explicit remainingPercentage because
-        // its used/total values would otherwise compute the wrong direction
-        // (e.g. used=95.5 / total=100 → 4% instead of 96%).
-        if (data.quotas) {
-          Object.entries(data.quotas).forEach(([name, quota]) => {
-            normalizedQuotas.push({
-              name,
-              used: quota.used || 0,
-              total: quota.total || 0,
-              resetAt: quota.resetAt || null,
-              remainingPercentage: quota.remainingPercentage,
-            });
-          });
-        }
-        break;
-
-      case "codebuddy-cn":
-      case "codebuddy-intl":
-        // CodeBuddy CN/Intl mix recurring refill packs ("Monthly"/"Weekly"/...)
-        // with one-shot bonus packs ("Bonus Pack N"). Forward `recurring`
-        // so the UI can show "Expires in" for bonus packs (whose resetAt is
-        // a hard expiry, not a refresh) instead of "Reset in".
-        if (data.quotas) {
-          Object.entries(data.quotas).forEach(([name, quota]) => {
-            normalizedQuotas.push({
-              name,
-              used: quota.used || 0,
-              total: quota.total || 0,
-              resetAt: quota.resetAt || null,
-              recurring: quota.recurring !== false,
-            });
-          });
-        }
-        break;
-
-      case "kimi":
-      case "deepseek":
-        // DeepSeek balances are prepaid credit, not a usage quota: forward the
-        // currency so the table renders the balance instead of a percentage.
-        if (data.quotas) {
-          Object.entries(data.quotas).forEach(([name, quota]) => {
-            normalizedQuotas.push({
-              name,
-              used: quota.used || 0,
-              total: quota.total || 0,
-              resetAt: quota.resetAt || null,
-              remainingPercentage: quota.remainingPercentage,
-              ...(provider.toLowerCase() === "deepseek"
-                ? { isCreditBalance: quota.isCreditBalance === true, currency: quota.currency || "USD" }
-                : {}),
-            });
-          });
-        }
-        break;
-
-      case "freebuff":
-        if (data.quotas) {
-          Object.entries(data.quotas).forEach(([modelKey, quota]) => {
-            normalizedQuotas.push({
-              name: quota.displayName || modelKey,
-              modelKey,
-              used: quota.used || 0,
-              total: quota.total || 0,
-              resetAt: quota.resetAt || null,
-              recurring: quota.recurring !== false,
-            });
-          });
-        }
-        break;
-
-      case "grok-cli":
-        // Grok Build credits (on-demand window + prepaid balance).
-        // Do NOT forward absolute `remaining` — getRemainingPercentage treats
-        // it as a 0–100 percentage (same as Qoder). Use remainingPercentage.
-        // `unlimited` renders real usage without a published total as a bar.
-        if (data.quotas) {
-          Object.entries(data.quotas).forEach(([name, quota]) => {
-            normalizedQuotas.push({
-              name,
-              used: quota.used || 0,
-              total: quota.total || 0,
-              resetAt: quota.resetAt || null,
-              remainingPercentage: quota.remainingPercentage,
-              unlimited: quota.unlimited,
-            });
-          });
-        }
-        break;
-
-      case "zed":
-        // Edit predictions + optional hosted model_requests; unlimited uses remainingPercentage.
-        if (data.quotas) {
-          Object.entries(data.quotas).forEach(([name, quota]) => {
-            normalizedQuotas.push({
-              name,
-              used: quota.used || 0,
-              total: quota.total || 0,
-              resetAt: quota.resetAt || null,
-              remainingPercentage: quota.remainingPercentage,
-              unlimited: quota.unlimited,
-            });
-          });
-        }
-        break;
-
-      default:
-        // Generic fallback for unknown providers. Keep remainingPercentage
-        // (backend-computed) so getRemainingPercentage doesn't misread an
-        // absolute `remaining` as a 0-100 value.
-        if (data.quotas) {
-          Object.entries(data.quotas).forEach(([name, quota]) => {
-            normalizedQuotas.push({
-              name,
-              used: quota.used || 0,
-              total: quota.total || 0,
-              resetAt: quota.resetAt || null,
-              remainingPercentage: quota.remainingPercentage,
-              unlimited: quota.unlimited,
-            });
-          });
-        }
-    }
-  } catch (error) {
-    console.error(`Error parsing quota data for ${provider}:`, error);
-    return [];
-  }
-
-  // Sort quotas according to PROVIDER_MODELS order
-  const modelOrder = getModelsByProviderId(provider);
-  if (modelOrder.length > 0) {
-    const orderMap = new Map(modelOrder.map((m, i) => [m.id, i]));
-    
-    normalizedQuotas.sort((a, b) => {
-      // Use modelKey for antigravity, otherwise use name
-      const keyA = a.modelKey || a.name;
-      const keyB = b.modelKey || b.name;
-      const orderA = orderMap.get(keyA) ?? 999;
-      const orderB = orderMap.get(keyB) ?? 999;
-      return orderA - orderB;
-    });
-  }
-
-  return normalizedQuotas;
+  const quotas = Array.isArray(data.quotas) ? data.quotas : [];
+  return quotas.map((row) => ({
+    name: row.name || row.key,
+    modelKey: row.key,
+    used: Number(row.used) || 0,
+    total: Number(row.total) || 0,
+    remaining: Number(row.remaining),
+    resetAt: row.resetAt || null,
+    unlimited: row.unlimited === true,
+    recurring: row.recurring !== false,
+    ...(row.kind === "credit" ? { isCreditBalance: true, currency: row.currency || "USD" } : {}),
+  }));
 }
 
 // ─── Antigravity family quota groups (agy-style) ────────────────────────────

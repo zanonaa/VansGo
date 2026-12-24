@@ -45,7 +45,6 @@ import {
 } from "./utils";
 import Card from "@/shared/components/Card";
 import { ConfirmModal, EditConnectionModal } from "@/shared/components";
-import { USAGE_SUPPORTED_PROVIDERS } from "@/shared/constants/providers";
 import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 
 // Maps the stored providerSpecificData.authMethod to a human label for Kiro.
@@ -196,6 +195,8 @@ export default function ProviderLimits() {
     } catch { /* non-fatal: URL sync is best-effort */ }
   }, [pathname, router, searchParams]);
   const [providerOptions, setProviderOptions] = useState([]);
+  // Providers com quota implementada — vem de /api/providers/client (registro do backend).
+  const [usageProviders, setUsageProviders] = useState([]);
   const [modelFilter, setModelFilter] = useState("all");
   const [accountFilter, setAccountFilter] = useState("all");
   const [quotaSortMode, setQuotaSortMode] = useState("default");
@@ -249,6 +250,9 @@ export default function ProviderLimits() {
 
         setConnections(connectionList);
         setProviderOptions(getProviderOptions(data.providerOptions));
+        // Quem tem quota vem do backend (registro de usage), não de uma lista
+        // do frontend — a lista própria foi a causa do #62.
+        setUsageProviders(Array.isArray(data.usageProviders) ? data.usageProviders : []);
         setPagination(nextPagination);
         setTotals(nextTotals);
         setPage(getPaginationPageValue(data.pagination, targetPage));
@@ -257,6 +261,7 @@ export default function ProviderLimits() {
         console.error("Error fetching connections:", error);
         setConnections([]);
         setProviderOptions([]);
+        setUsageProviders([]);
         setPagination({ page: 1, pageSize, total: 0, totalPages: 1 });
         setTotals({ eligibleConnections: 0, providerFilteredConnections: 0 });
         return [];
@@ -497,7 +502,7 @@ export default function ProviderLimits() {
           await fetchConnections();
           setShowEditModal(false);
           setSelectedConnection(null);
-          if (USAGE_SUPPORTED_PROVIDERS.includes(provider)) {
+          if (usageProviders.includes(provider)) {
             await fetchQuota(connectionId, provider);
           }
         }
@@ -712,16 +717,15 @@ export default function ProviderLimits() {
     [connections, quotaData, expiringFirst, providerFilter, quotaSortMode],
   );
 
-  // agy-style family groups (Gemini / Claude & GPT / …) for every antigravity
-  // connection with quota data, keyed by connection id.
-  const antigravitySplits = useMemo(() => {
+  // Family groups (Gemini / Claude & GPT / …, windows 5h + weekly) for any
+  // connection whose quotas come as "<family>_<session|weekly>" — decided by
+  // the SHAPE of the data, not by provider name. Only entries with such groups
+  // are kept, so the render falls back to the plain table for everyone else.
+  const familySplits = useMemo(() => {
     const splits = new Map();
     connections.forEach((conn) => {
-      if (conn.provider !== "antigravity" && conn.provider !== "antigravity-acp") return;
-      splits.set(
-        conn.id,
-        splitAntigravityFamilyQuotas(quotaData[conn.id]?.quotas),
-      );
+      const split = splitAntigravityFamilyQuotas(quotaData[conn.id]?.quotas);
+      if (split.groups.length > 0) splits.set(conn.id, split);
     });
     return splits;
   }, [connections, quotaData]);
@@ -1175,10 +1179,7 @@ export default function ProviderLimits() {
           const resetCreditCount = getCodexResetCreditCount(quota);
           const isResettingLimit = resettingLimitId === conn.id;
           const rowBusy = deletingId === conn.id || togglingId === conn.id || isResettingLimit;
-          const antigravitySplit =
-            conn.provider === "antigravity" || conn.provider === "antigravity-acp"
-              ? antigravitySplits.get(conn.id) || EMPTY_FAMILY_SPLIT
-              : EMPTY_FAMILY_SPLIT;
+          const antigravitySplit = familySplits.get(conn.id) || EMPTY_FAMILY_SPLIT;
 
           return (
             <Card
@@ -1400,8 +1401,8 @@ export default function ProviderLimits() {
                   <div className="text-center py-5">
                     <p className="text-xs text-text-muted">{quota.message}</p>
                   </div>
-                ) : conn.provider === "antigravity" || conn.provider === "antigravity-acp" ? (
-                  // agy-style: family groups only (Gemini, Claude & GPT, …).
+                ) : antigravitySplit.groups.length > 0 ? (
+                  // Family groups (Gemini, Claude & GPT, …) when the data has them.
                   // The backend's ~37 per-model rows are intentionally not
                   // rendered; the same data drives the group windows.
                   <AntigravityFamilyGroups

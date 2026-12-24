@@ -38,7 +38,7 @@ const freebuffRegistry = {
       text: "Free ad-supported coding agent by Codebuff. Sign in with your Freebuff/Codebuff account via browser login. Free tier is ad-supported and limited in some regions (limited mode: 6 x 1-hour sessions/day); full mode runs in select countries. ⚠️ One account has ONE active session locked to ONE model — requesting a different model while a session is active returns 'model_locked' (409); use a separate account per model, or wait for the session to expire.",
     },
   },
-  category: "free",
+  category: "oauth",
   authType: "oauth",
   authModes: ["oauth"],
   hasOAuth: true,
@@ -66,13 +66,7 @@ const freebuffRegistry = {
   // Mirrors the CLI's free picker (FREEBUFF_ROOT_AGENT_ID_BY_MODEL).
   // mimo/mimo-v2.5-pro is intentionally absent — it is not a free-tier model
   // and would bill credits or be rejected under the base3-free agent.
-  models: [
-    { id: "deepseek/deepseek-v4-flash", name: "DeepSeek V4 Flash" },
-    { id: "deepseek/deepseek-v4-pro", name: "DeepSeek V4 Pro" },
-    { id: "mimo/mimo-v2.5", name: "MiMo 2.5" },
-    { id: "minimax/minimax-m3", name: "MiniMax M3" },
-    { id: "openai/gpt-5.6-luna", name: "GPT-5.6 Luna" },
-  ],
+  models: [],
   // Login-flow host — the CLI in freebuff mode logs in via freebuff.com, and
   // the server builds loginUrl from the host it was called on, so the link the
   // user opens must come from freebuff.com to match the official CLI.

@@ -15,9 +15,5 @@ export default {
     baseUrl: "https://gigachat.devices.sberbank.ru/api/v1",
     validateUrl: "https://gigachat.devices.sberbank.ru/api/v1",
   },
-  models: [
-    { id: "GigaChat-2-Max", name: "GigaChat-2-Max" },
-    { id: "GigaChat-2-Pro", name: "GigaChat-2-Pro" },
-    { id: "GigaChat-2-Lite", name: "GigaChat-2-Lite" }
-  ],
+  models: [],
 };

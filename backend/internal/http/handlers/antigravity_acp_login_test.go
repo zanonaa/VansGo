@@ -191,21 +191,41 @@ func TestACPParseUsageFromRealAgyText(t *testing.T) {
 // Rota de quota do painel: um turno /usage no agy devolve plan + quotas no
 // formato que o ProviderLimits já renderiza por família.
 func TestACPUsageEndpointServesFamilyQuotas(t *testing.T) {
-	_, _ = acpHarness(t, "ok")
-	contracts := &UsageContracts{}
+	send, _ := acpHarness(t, "ok")
+	connections := database.Connections{DB: send.Connections.(database.Connections).DB}
+	// Caminho real do tracker: Get resolve a conexão e despacha pelo registro.
+	contracts := &UsageContracts{Connections: connections}
+	if !hasUsage("antigravity-acp") {
+		t.Fatal("antigravity-acp deveria estar no registro de quota")
+	}
 	w := httptest.NewRecorder()
-	contracts.antigravityACPUsage(w, httptest.NewRequest("GET", "/api/usage/x", nil))
+	active := true
+	conns, _ := connections.List(context.Background(), "antigravity-acp", &active)
+	route := chi.NewRouteContext()
+	route.URLParams.Add("connectionId", ttsString(conns[0]["id"]))
+	req := httptest.NewRequest("GET", "/api/usage/x", nil)
+	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, route))
+	contracts.Get(w, req)
 	if w.Code != 200 {
 		t.Fatalf("status %d: %s", w.Code, w.Body.String())
 	}
-	var payload struct {
-		Plan   string         `json:"plan"`
-		Quotas map[string]any `json:"quotas"`
+	// Formato canônico: array com key/name/kind/used/total/remaining/resetAt.
+	byKey, list := canonicalRows(t, w.Body.Bytes())
+	if len(list) != 4 {
+		t.Fatalf("4 janelas esperadas: %v", list)
 	}
-	if err := json.Unmarshal(w.Body.Bytes(), &payload); err != nil {
-		t.Fatal(err)
+	var result map[string]any
+	_ = json.Unmarshal(w.Body.Bytes(), &result)
+	if result["plan"] != "Google AI Pro" {
+		t.Fatalf("plan: %v", result["plan"])
 	}
-	if payload.Plan != "Google AI Pro" || len(payload.Quotas) != 4 {
-		t.Fatalf("payload: plan=%q quotas=%#v", payload.Plan, payload.Quotas)
+	for _, key := range []string{"gemini_weekly", "gemini_session", "claude_gpt_weekly", "claude_gpt_session"} {
+		row := byKey[key]
+		if row == nil || row["kind"] != "window" || row["resetAt"] == nil {
+			t.Fatalf("%s: %v", key, row)
+		}
+	}
+	if byKey["gemini_weekly"]["remaining"] != 93.0 || byKey["gemini_weekly"]["name"] != "Gemini (Weekly)" {
+		t.Fatalf("gemini_weekly: %v", byKey["gemini_weekly"])
 	}
 }

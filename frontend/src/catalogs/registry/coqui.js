@@ -8,7 +8,7 @@ export default {
     textIcon: "CQ",
     website: "https://github.com/coqui-ai/TTS"
   },
-  category: "freeTier",
+  category: "noauth",
   authType: "none",
   serviceKinds: [
     "tts"
@@ -19,12 +19,7 @@ export default {
     authType: "none",
     authHeader: "none",
     format: "coqui",
-    models: [
-      {
-        id: "tts_models/en/ljspeech/tacotron2-DDC",
-        name: "Tacotron2 DDC (LJSpeech)"
-      }
-    ]
+  models: [],
   },
   hidden: true
 };

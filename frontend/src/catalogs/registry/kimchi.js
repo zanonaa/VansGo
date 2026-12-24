@@ -14,7 +14,7 @@ export default {
       signupUrl: "https://app.kimchi.dev",
     },
   },
-  category: "freeTier",
+  category: "apikey",
   hasFree: true,
   authType: "apikey",
   hasOAuth: true,
@@ -64,10 +64,5 @@ export default {
   },
   passthroughModels: true,
   // Exactly the 4 models advertised by the Kimchi CLI (kimchi-dev provider).
-  models: [
-    { id: "kimi-k2.7", name: "Kimi K2.7" },
-    { id: "minimax-m3", name: "MiniMax M3" },
-    { id: "nemotron-3-ultra-fp4", name: "Nemotron 3 Ultra FP4" },
-    { id: "deepseek-v4-flash", name: "DeepSeek V4 Flash" },
-  ],
+  models: [],
 };

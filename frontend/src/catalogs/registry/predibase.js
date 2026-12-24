@@ -15,7 +15,5 @@ export default {
     baseUrl: "https://serving.app.predibase.com/v1/chat/completions",
     validateUrl: "https://serving.app.predibase.com/v1/models",
   },
-  models: [
-    { id: "llama-3.3-70b", name: "llama-3.3-70b" }
-  ],
+  models: [],
 };

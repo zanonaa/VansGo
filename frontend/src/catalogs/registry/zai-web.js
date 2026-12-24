@@ -13,7 +13,7 @@ export default {
     textIcon: "ZW",
     website: "https://chat.z.ai",
   },
-  category: "webCookie",
+  category: "apikey",
   authType: "cookie",
   authHint: "Paste the guest token from chat.z.ai (the token cookie or Authorization Bearer value)",
   transport: {
@@ -21,9 +21,6 @@ export default {
     format: "zai-web",
     authType: "cookie",
   },
-  models: [
-    { id: "x-preview-l", name: "GLM-5.3-Flash (x-preview-l)" },
-    { id: "x-preview", name: "GLM-5 (x-preview)" },
-  ],
+  models: [],
   passthroughModels: true,
 };

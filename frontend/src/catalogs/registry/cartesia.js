@@ -21,16 +21,7 @@ export default {
     authType: "apikey",
     authHeader: "x-api-key",
     format: "cartesia",
-    models: [
-      {
-        id: "sonic-2",
-        name: "Sonic 2"
-      },
-      {
-        id: "sonic-3",
-        name: "Sonic 3"
-      }
-    ]
+  models: [],
   },
   hidden: true
 };

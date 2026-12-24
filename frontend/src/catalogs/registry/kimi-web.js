@@ -13,7 +13,7 @@ export default {
     textIcon: "KW",
     website: "https://www.kimi.ai",
   },
-  category: "webCookie",
+  category: "apikey",
   authType: "cookie",
   authHint: "Paste the access_token value from www.kimi.ai (refresh_token goes in the connection's refreshToken field)",
   transport: {
@@ -21,9 +21,6 @@ export default {
     format: "kimi-web",
     authType: "cookie",
   },
-  models: [
-    { id: "k3", name: "Kimi K3" },
-    { id: "k2d6", name: "Kimi K2.6" },
-  ],
+  models: [],
   passthroughModels: true,
 };

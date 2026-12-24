@@ -54,9 +54,13 @@ func normalizeVercelUsage(data map[string]any) map[string]any {
 	if balance <= 0 && used <= 0 {
 		return map[string]any{"plan": "Pay-as-you-go", "message": "Vercel AI Gateway connected. No credit allocation found (BYOK or unfunded account).", "quotas": map[string]any{}}
 	}
+	// Crédito pré-pago: UMA linha kind "credit". used = gasto, total = alocado
+	// (gasto + saldo). Antes eram duas linhas ("Used" com unlimited:true só pra
+	// não desenhar barra, e um total fixo de 5 inventado) — o frontend tinha
+	// que saber isso. O formato canônico carrega o conceito, não o truque.
+	total := used + balance
 	return map[string]any{"plan": "Pay-as-you-go", "quotas": map[string]any{
-		"Used (USD)":      map[string]any{"used": used, "total": 0, "remaining": 0, "remainingPercentage": 100, "unlimited": true},
-		"Remaining (USD)": map[string]any{"used": balance, "total": 5, "remaining": balance, "remainingPercentage": balance / 5 * 100, "unlimited": false},
+		"Credits (USD)": map[string]any{"used": used, "total": total, "isCreditBalance": true, "currency": "USD"},
 	}}
 }
 

@@ -15,8 +15,5 @@ export default {
     baseUrl: "https://api.upstage.ai/v1/chat/completions",
     validateUrl: "https://api.upstage.ai/v1/models",
   },
-  models: [
-    { id: "solar-pro3", name: "solar-pro3" },
-    { id: "solar-mini", name: "solar-mini" }
-  ],
+  models: [],
 };

@@ -25,11 +25,7 @@ export default {
   },
   // The live catalogue is public (no auth), so modelsFetcher works without a key
   // and the ids below are a convenience seed rather than an exhaustive list.
-  models: [
-    { id: "zai-org/GLM-5.3-Flash", name: "GLM-5.3 Flash" },
-    { id: "deepseek-ai/DeepSeek-V4-Flash-0731", name: "DeepSeek V4 Flash 0731" },
-    { id: "MiniMaxAI/MiniMax-M2.7", name: "MiniMax M2.7" },
-  ],
+  models: [],
   modelsFetcher: { url: "https://inference.dahl.global/v1/models", type: "openai", public: true },
   passthroughModels: true,
 };

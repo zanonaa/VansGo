@@ -7,13 +7,11 @@ import agnes from "../../src/catalogs/registry/agnes.js";
 // passthroughModels still accepts anything the account actually has.
 
 describe("agnes registry model seeds", () => {
-  it("declares the four 2.5/3.0 models", () => {
-    expect(agnes.models.map((m) => m.id)).toEqual([
-      "agnes-2.5-flash",
-      "agnes-2.5-pro",
-      "agnes-2.5-pro-beta",
-      "agnes-3.0-flash",
-    ]);
+  // Categoria = authType + "lista = o que o provedor entrega": com discovery
+  // (/api/providers/{id}/models), o registry não carrega lista LLM escrita.
+  it("keeps no hardcoded plain LLM ids (catalog comes from the provider)", () => {
+    const plain = (agnes.models || []).filter((m) => !m.kind && !m.upstreamModelId && !m.quotaFamily && !m.thinking && !m.thinkingLevels && !m.responsesLite && !m.params && !m.capabilities && !m.rateMultiplier && !m.contextLength);
+    expect(plain.map((m) => m.id)).toEqual([]);
   });
 
   it("gives every model a display name", () => {

@@ -28,10 +28,11 @@ describe("Venice AI provider", () => {
     expect(PROVIDERS.venice.baseUrl).toBe("https://api.venice.ai/api/v1/chat/completions");
   });
 
-  it("exposes its seed models (incl. the signature uncensored model)", () => {
-    const ids = (PROVIDER_MODELS.venice || []).map((m) => m.id);
-    expect(ids.length).toBeGreaterThan(0);
-    expect(ids).toContain("venice-uncensored-1-2");
+  // Categoria = authType + "lista = o que o provedor entrega": com discovery
+  // (/api/providers/{id}/models), o registry não carrega lista LLM escrita.
+  it("keeps no hardcoded plain LLM ids (catalog comes from the provider)", () => {
+    const plain = ((REGISTRY.find((r) => r.id === "venice") || {}).models || []).filter((m) => !m.kind && !m.upstreamModelId && !m.quotaFamily && !m.thinking && !m.thinkingLevels && !m.responsesLite && !m.params && !m.capabilities && !m.rateMultiplier && !m.contextLength);
+    expect(plain.map((m) => m.id)).toEqual([]);
   });
 
   it("keeps every registry id unique after adding venice", () => {

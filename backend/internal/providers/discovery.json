@@ -1,9 +1,21 @@
 {
+  "a6api": {
+    "url": "https://a6api.com/v1/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
   "agentrouter": {
     "url": "https://agentrouter.org/v1/models",
     "public": false,
     "authHeader": "Authorization",
     "authPrefix": ""
+  },
+  "agnes": {
+    "url": "https://apihub.agnes-ai.com/v1/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
   },
   "ai21": {
     "url": "https://api.ai21.com/studio/v1/models",
@@ -17,20 +29,41 @@
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
   },
-  "alicode-intl": {
-    "url": "https://coding-intl.dashscope.aliyuncs.com/v1/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
   "alicode": {
     "url": "https://coding.dashscope.aliyuncs.com/v1/models",
     "public": false,
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
   },
+  "alicode-intl": {
+    "url": "https://coding-intl.dashscope.aliyuncs.com/v1/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
+  "alims-intl": {
+    "url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
+  "alitp-intl": {
+    "url": "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
   "anthropic": {
     "url": "https://api.anthropic.com/v1/models",
+    "public": false,
+    "authHeader": "x-api-key",
+    "authPrefix": "",
+    "headers": {
+      "Anthropic-Version": "2023-06-01"
+    }
+  },
+  "api-airforce": {
+    "url": "https://api.airforce/v1/models",
     "public": false,
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
@@ -41,14 +74,44 @@
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
   },
+  "atria": {
+    "url": "https://api.atria-asi.ai/v1/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
+  "bai": {
+    "url": "https://api.b.ai/v1/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
+  "baidu": {
+    "url": "https://qianfan.baidubce.com/v2/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
   "baseten": {
     "url": "https://inference.baseten.co/v1/models",
     "public": false,
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
   },
+  "bazaarlink": {
+    "url": "https://bazaarlink.ai/api/v1/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
   "blackbox": {
     "url": "https://api.blackbox.ai/v1/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
+  "bluesminds": {
+    "url": "https://api.bluesminds.com/v1/models",
     "public": false,
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
@@ -80,8 +143,11 @@
   "claude": {
     "url": "https://api.anthropic.com/v1/models",
     "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": ""
+    "authHeader": "x-api-key",
+    "authPrefix": "",
+    "headers": {
+      "Anthropic-Version": "2023-06-01"
+    }
   },
   "cline": {
     "url": "https://api.cline.bot/api/v1/models",
@@ -107,11 +173,27 @@
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
   },
+  "codebuddy-intl": {
+    "url": "https://www.codebuddy.ai/v2/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
   "codestral": {
     "url": "https://codestral.mistral.ai/v1/models",
     "public": false,
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
+  },
+  "codex": {
+    "url": "https://chatgpt.com/backend-api/codex/models?client_version=0.159.0",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer ",
+    "headers": {
+      "User-Agent": "codex_cli_rs/0.159.0",
+      "originator": "codex_cli_rs"
+    }
   },
   "cohere": {
     "url": "https://api.cohere.ai/v1/models",
@@ -128,6 +210,12 @@
   "cursor": {
     "url": "https://api2.cursor.sh/models",
     "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
+  "dahl": {
+    "url": "https://inference.dahl.global/v1/models",
+    "public": true,
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
   },
@@ -155,6 +243,12 @@
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
   },
+  "devin-cli": {
+    "url": "devin://acp/stdio/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
   "featherless": {
     "url": "https://api.featherless.ai/v1/models",
     "public": false,
@@ -163,6 +257,12 @@
   },
   "fireworks": {
     "url": "https://api.fireworks.ai/inference/v1/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
+  "freebuff": {
+    "url": "https://www.codebuff.com/api/v1/models",
     "public": false,
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
@@ -179,17 +279,18 @@
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
   },
+  "gemini": {
+    "url": "https://generativelanguage.googleapis.com/v1beta/models",
+    "public": false,
+    "authHeader": "x-goog-api-key",
+    "authPrefix": "",
+    "keyInQuery": true
+  },
   "gemini-cli": {
     "url": "https://cloudcode-pa.googleapis.com/v1internal/models",
     "public": false,
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
-  },
-  "gemini": {
-    "url": "https://generativelanguage.googleapis.com/v1beta/models",
-    "public": false,
-    "authHeader": "x-goog-api-key",
-    "authPrefix": ""
   },
   "gigachat": {
     "url": "https://gigachat.devices.sberbank.ru/api/v1",
@@ -209,17 +310,17 @@
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
   },
-  "glm-cn": {
-    "url": "https://open.bigmodel.cn/api/coding/paas/v4/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
   "glm": {
     "url": "https://api.z.ai/api/anthropic/v1/models",
     "public": false,
     "authHeader": "x-api-key",
     "authPrefix": ""
+  },
+  "glm-cn": {
+    "url": "https://open.bigmodel.cn/api/coding/paas/v4/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
   },
   "grok-cli": {
     "url": "https://cli-chat-proxy.grok.com/v1/models",
@@ -245,6 +346,12 @@
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
   },
+  "hive": {
+    "url": "https://api.thehive.ai/api/v3/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
   "hyperbolic": {
     "url": "https://api.hyperbolic.xyz/v1/models",
     "public": false,
@@ -253,6 +360,12 @@
   },
   "iflow": {
     "url": "https://apis.iflow.cn/v1/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
+  "kilo-gateway": {
+    "url": "https://api.kilo.ai/api/gateway/models",
     "public": false,
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
@@ -287,20 +400,32 @@
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
   },
+  "llm7": {
+    "url": "https://api.llm7.io/v1/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
+  "meta": {
+    "url": "https://api.meta.ai/v1/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
   "mimo-free": {
     "url": "https://models.dev/api.json",
     "public": false,
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
   },
-  "minimax-cn": {
-    "url": "https://api.minimaxi.com/anthropic/v1/models",
+  "minimax": {
+    "url": "https://api.minimax.io/anthropic/v1/models",
     "public": false,
     "authHeader": "x-api-key",
     "authPrefix": ""
   },
-  "minimax": {
-    "url": "https://api.minimax.io/anthropic/v1/models",
+  "minimax-cn": {
+    "url": "https://api.minimaxi.com/anthropic/v1/models",
     "public": false,
     "authHeader": "x-api-key",
     "authPrefix": ""
@@ -313,6 +438,18 @@
   },
   "mmf": {
     "url": "https://api.xiaomimimo.com/api/free-ai/openai/chat/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
+  "morph": {
+    "url": "https://api.morphllm.com/v1/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
+  "muse": {
+    "url": "https://api.meta.ai/v1/models",
     "public": false,
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
@@ -347,14 +484,14 @@
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
   },
-  "ollama-local": {
-    "url": "http://localhost:11434/api/chat/models",
+  "ollama": {
+    "url": "https://ollama.com/api/tags",
     "public": false,
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
   },
-  "ollama": {
-    "url": "https://ollama.com/api/tags",
+  "ollama-local": {
+    "url": "http://localhost:11434/api/chat/models",
     "public": false,
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
@@ -365,15 +502,15 @@
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
   },
-  "opencode-go": {
-    "url": "https://opencode.ai/zen/go/v1/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
   "opencode": {
     "url": "https://opencode.ai/zen/v1/models",
     "public": true,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
+  "opencode-go": {
+    "url": "https://opencode.ai/zen/go/v1/models",
+    "public": false,
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
   },
@@ -395,6 +532,12 @@
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
   },
+  "perplexity": {
+    "url": "https://api.perplexity.ai/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
   "perplexity-agent": {
     "url": "https://api.perplexity.ai/v1/models",
     "public": false,
@@ -407,8 +550,8 @@
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
   },
-  "perplexity": {
-    "url": "https://api.perplexity.ai/models",
+  "poolside": {
+    "url": "https://inference.poolside.ai/v1/models",
     "public": false,
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
@@ -431,11 +574,18 @@
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
   },
+  "qoder-cn": {
+    "url": "https://gateway.qoder.com.cn/algo/api/v2/service/pro/sse/agent_chat_generation/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
   "qwen": {
     "url": "https://portal.qwen.ai/v1/models",
     "public": false,
     "authHeader": "Authorization",
-    "authPrefix": "Bearer "
+    "authPrefix": "Bearer ",
+    "resourcePath": true
   },
   "sambanova": {
     "url": "https://api.sambanova.ai/v1/models",
@@ -455,8 +605,26 @@
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
   },
+  "tencent": {
+    "url": "https://api.hunyuan.cloud.tencent.com/v1/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
   "together": {
     "url": "https://api.together.xyz/v1/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
+  "tokenharbor": {
+    "url": "https://tokenharbor.ai/v1/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
+  "tokenrouter": {
+    "url": "https://api.tokenrouter.com/v1/models",
     "public": false,
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
@@ -479,26 +647,26 @@
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
   },
-  "vertex-partner": {
-    "url": "https://aiplatform.googleapis.com/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
   "vertex": {
     "url": "https://aiplatform.googleapis.com/models",
     "public": false,
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
   },
-  "volcengine-ark": {
-    "url": "https://ark.cn-beijing.volces.com/api/coding/v3/models",
+  "vertex-partner": {
+    "url": "https://aiplatform.googleapis.com/models",
     "public": false,
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
   },
   "volcengine": {
     "url": "https://ark.cn-beijing.volces.com/api/v3/models",
+    "public": false,
+    "authHeader": "Authorization",
+    "authPrefix": "Bearer "
+  },
+  "volcengine-ark": {
+    "url": "https://ark.cn-beijing.volces.com/api/coding/v3/models",
     "public": false,
     "authHeader": "Authorization",
     "authPrefix": "Bearer "
@@ -533,164 +701,14 @@
     "authHeader": "x-api-key",
     "authPrefix": ""
   },
-  "a6api": {
-    "url": "https://a6api.com/v1/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
-  "alims-intl": {
-    "url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
-  "zenmux": {
-    "url": "https://zenmux.ai/v1/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
-  "tokenrouter": {
-    "url": "https://api.tokenrouter.com/v1/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
-  "poolside": {
-    "url": "https://inference.poolside.ai/v1/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
-  "devin-cli": {
-    "url": "devin://acp/stdio/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
-  "codebuddy-intl": {
-    "url": "https://www.codebuddy.ai/v2/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
-  "api-airforce": {
-    "url": "https://api.airforce/v1/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
-  "baidu": {
-    "url": "https://qianfan.baidubce.com/v2/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
-  "bazaarlink": {
-    "url": "https://bazaarlink.ai/api/v1/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
-  "bluesminds": {
-    "url": "https://api.bluesminds.com/v1/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
-  "kilo-gateway": {
-    "url": "https://api.kilo.ai/api/gateway/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
-  "llm7": {
-    "url": "https://api.llm7.io/v1/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
-  "morph": {
-    "url": "https://api.morphllm.com/v1/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
-  "tencent": {
-    "url": "https://api.hunyuan.cloud.tencent.com/v1/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
-  "freebuff": {
-    "url": "https://www.codebuff.com/api/v1/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
-  "alitp-intl": {
-    "url": "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
   "zed": {
     "url": "https://cloud.zed.dev/completions/models",
     "public": false,
     "authHeader": "Authorization",
     "authPrefix": ""
   },
-  "qoder-cn": {
-    "url": "https://gateway.qoder.com.cn/algo/api/v2/service/pro/sse/agent_chat_generation/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
-  "tokenharbor": {
-    "url": "https://tokenharbor.ai/v1/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
-  "meta": {
-    "url": "https://api.meta.ai/v1/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
-  "hive": {
-    "url": "https://api.thehive.ai/api/v3/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
-  "dahl": {
-    "url": "https://inference.dahl.global/v1/models",
-    "public": true,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
-  "atria": {
-    "url": "https://api.atria-asi.ai/v1/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
-  "agnes": {
-    "url": "https://apihub.agnes-ai.com/v1/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
-  "bai": {
-    "url": "https://api.b.ai/v1/models",
-    "public": false,
-    "authHeader": "Authorization",
-    "authPrefix": "Bearer "
-  },
-  "muse": {
-    "url": "https://api.meta.ai/v1/models",
+  "zenmux": {
+    "url": "https://zenmux.ai/v1/models",
     "public": false,
     "authHeader": "Authorization",
     "authPrefix": "Bearer "

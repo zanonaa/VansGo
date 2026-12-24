@@ -33,9 +33,7 @@ export default {
     },
   },
   models: [
-    { id: "GLM-5.2", name: "GLM 5.2" },
     { id: "GLM-5.2-Max", name: "GLM 5.2 Max", quotaFamily: "max" },
-    { id: "GLM-5-Turbo", name: "GLM 5 Turbo" },
     { id: "GLM-5-Turbo-Max", name: "GLM 5 Turbo Max", quotaFamily: "max" },
   ],
 };

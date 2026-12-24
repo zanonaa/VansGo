@@ -22,24 +22,7 @@ export default {
     authType: "apikey",
     authHeader: "aws-sigv4",
     format: "aws-polly",
-    models: [
-      {
-        id: "standard",
-        name: "Standard"
-      },
-      {
-        id: "neural",
-        name: "Neural"
-      },
-      {
-        id: "long-form",
-        name: "Long-form"
-      },
-      {
-        id: "generative",
-        name: "Generative"
-      }
-    ]
+  models: [],
   },
   hasProviderSpecificData: true
 };

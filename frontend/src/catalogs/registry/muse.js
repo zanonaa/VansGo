@@ -26,7 +26,7 @@ export default {
       signupUrl: "https://muse.ai",
     },
   },
-  category: "oauth",
+  category: "apikey",
   authModes: ["oauth", "apikey"],
   hasOAuth: true,
   transport: {
@@ -51,13 +51,7 @@ export default {
       auth: { combined: true, header: "Authorization", scheme: "bearer", hooks: ["museHeaders"] },
     },
   ],
-  models: [
-    { id: "muse-spark-1.3", name: "Muse Spark 1.3", targetFormat: "openai-responses", supportedFormats: ["openai-responses"] },
-    { id: "muse-spark-1.2", name: "Muse Spark 1.2", targetFormat: "openai-responses", supportedFormats: ["openai-responses"] },
-    { id: "muse-spark-1.1", name: "Muse Spark 1.1", targetFormat: "openai-responses", supportedFormats: ["openai-responses"] },
-    { id: "muse-spark-1.3-contributor", name: "Muse Spark 1.3 Contributor", targetFormat: "openai-responses", supportedFormats: ["openai-responses"] },
-    { id: "muse-spark-1.2-contributor", name: "Muse Spark 1.2 Contributor", targetFormat: "openai-responses", supportedFormats: ["openai-responses"] },
-  ],
+  models: [],
   passthroughModels: true,
   oauth: {
     clientId: "1031625952748946",

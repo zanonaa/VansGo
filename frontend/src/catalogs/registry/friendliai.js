@@ -15,10 +15,7 @@ export default {
     baseUrl: "https://api.friendli.ai/serverless/v1/chat/completions",
     validateUrl: "https://api.friendli.ai/serverless/v1/models",
   },
-  models: [
-    { id: "meta-llama-3.1-70b-instruct", name: "meta-llama-3.1-70b-instruct" },
-    { id: "meta-llama-3.1-8b-instruct", name: "meta-llama-3.1-8b-instruct" }
-  ],
+  models: [],
   hasFree: true,
   freeNote: "Free tier for serverless inference — no credit card required",
 };

@@ -13,7 +13,7 @@ export default {
     textIcon: "MS",
     website: "https://www.meta.ai",
   },
-  category: "webCookie",
+  category: "apikey",
   authType: "cookie",
   authHint: "Paste your ecto_1_sess= cookie value from meta.ai",
   transport: {
@@ -21,10 +21,6 @@ export default {
     format: "muse-spark-web",
     authType: "cookie",
   },
-  models: [
-    { id: "muse-spark", name: "Muse Spark" },
-    { id: "muse-spark-thinking", name: "Muse Spark (Thinking)" },
-    { id: "muse-spark-contemplating", name: "Muse Spark (Contemplating)" },
-  ],
+  models: [],
   passthroughModels: true,
 };

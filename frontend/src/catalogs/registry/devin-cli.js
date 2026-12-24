@@ -14,7 +14,7 @@ export default {
       text: "Install the Devin CLI and run `devin auth login` first. Spawns the `devin` binary via ACP/stdio — no API key field.",
     },
   },
-  category: "free",
+  category: "noauth",
   hasFree: true,
   authType: "none",
   noAuth: true,

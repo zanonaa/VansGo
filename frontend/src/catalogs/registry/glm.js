@@ -15,7 +15,7 @@ export default {
       signupUrl: "https://chat.z.ai",
     },
   },
-  category: "oauth",
+  category: "apikey",
   // Dual-auth like kimi: paste an API key, or OAuth-login with the Z.ai
   // account to auto-mint a coding-plan key.
   authModes: ["oauth", "apikey"],
@@ -62,15 +62,7 @@ export default {
       auth: { combined: true, header: "x-api-key", scheme: "raw" },
     },
   ],
-  models: [
-    { id: "glm-5.3", name: "GLM 5.3" },
-    { id: "glm-5.3-flash", name: "GLM 5.3 Flash (Vision)" },
-    { id: "glm-5.2", name: "GLM 5.2" },
-    { id: "glm-5.1", name: "GLM 5.1" },
-    { id: "glm-5", name: "GLM 5" },
-    { id: "glm-4.7", name: "GLM 4.7" },
-    { id: "glm-4.6v", name: "GLM 4.6V (Vision)" },
-  ],
+  models: [],
   serviceKinds: ["llm", "webSearch"],
   // Coding plan bundles web search on the same API key as chat.
   searchConfig: {

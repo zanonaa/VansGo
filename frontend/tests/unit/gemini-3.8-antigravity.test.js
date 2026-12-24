@@ -13,9 +13,11 @@ describe("Gemini 3.8 Flash Support & Config", () => {
     expect(agIds).not.toContain("gemini-3.8-flash");
   });
 
-  it("registers gemini-3.8-flash in gemini provider registry", () => {
-    const geminiIds = geminiRegistry.models.map((m) => m.id);
-    expect(geminiIds).toContain("gemini-3.8-flash");
+  // Categoria = authType + "lista = o que o provedor entrega": com discovery
+  // (/api/providers/{id}/models), o registry não carrega lista LLM escrita.
+  it("keeps no hardcoded plain LLM ids (catalog comes from the provider)", () => {
+    const plain = (geminiRegistry.models || []).filter((m) => !m.kind && !m.upstreamModelId && !m.quotaFamily && !m.thinking && !m.thinkingLevels && !m.responsesLite && !m.params && !m.capabilities && !m.rateMultiplier && !m.contextLength);
+    expect(plain.map((m) => m.id)).toEqual([]);
   });
 
   it("resolves capabilities correctly for gemini-3.8 models with official limits", () => {

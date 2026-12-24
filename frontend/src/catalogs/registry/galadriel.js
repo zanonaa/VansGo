@@ -15,7 +15,5 @@ export default {
     baseUrl: "https://api.galadriel.ai/v1/chat/completions",
     validateUrl: "https://api.galadriel.ai/v1/models",
   },
-  models: [
-    { id: "galadriel-latest", name: "galadriel-latest" }
-  ],
+  models: [],
 };

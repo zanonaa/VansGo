@@ -16,6 +16,44 @@ type ProviderDiscovery struct {
 	Client      *http.Client
 }
 
+// discoveryFunc: listagem de modelos de um provedor cujo protocolo não é
+// "GET url com Bearer" (o que é dado em discovery.json). Mesmo padrão do
+// registro de quota: o provider registra a função; o handler pergunta.
+type discoveryFunc func(d *ProviderDiscovery, r *http.Request, connection map[string]any) ([]any, error)
+
+var discoveryRegistry = map[string]discoveryFunc{}
+
+func init() {
+	discoveryRegistry["antigravity"] = func(d *ProviderDiscovery, r *http.Request, connection map[string]any) ([]any, error) {
+		// Catálogo 100% dinâmico: o mesmo fetchAvailableModels que alimenta o
+		// /v1/models do gateway (POST no host daily; genérico GET não serve).
+		entry, err := agAvailableModels(r.Context(), connection, d.Client)
+		if err != nil {
+			return nil, err
+		}
+		models := make([]any, 0, len(entry.models))
+		for _, item := range entry.models {
+			models = append(models, map[string]any{
+				"id":   strings.TrimPrefix(ttsString(item["id"]), "ag/"),
+				"name": item["name"],
+			})
+		}
+		return models, nil
+	}
+	discoveryRegistry["antigravity-acp"] = func(_ *ProviderDiscovery, r *http.Request, _ map[string]any) ([]any, error) {
+		// Catálogo do próprio agy (session/new), mesmo cache do /v1/models.
+		named, err := agpNamedModels(r.Context())
+		if err != nil {
+			return nil, err
+		}
+		models := make([]any, 0, len(named))
+		for _, item := range named {
+			models = append(models, item)
+		}
+		return models, nil
+	}
+}
+
 func (d *ProviderDiscovery) Get(w http.ResponseWriter, r *http.Request) {
 	fail := func() { nodeReply(w, 500, map[string]any{"error": "Failed to fetch models"}) }
 	connection, err := d.Connections.Get(r.Context(), chi.URLParam(r, "id"))
@@ -29,17 +67,29 @@ func (d *ProviderDiscovery) Get(w http.ResponseWriter, r *http.Request) {
 	}
 	provider := ttsString(connection["provider"])
 	metadata, _ := connection["providerSpecificData"].(map[string]any)
-	config := providers.Discovery(provider)
+
+	// 1) Provedor com protocolo próprio registrado (agy, antigravity HTTP).
+	if fn, ok := discoveryRegistry[provider]; ok {
+		models, err := fn(d, r, connection)
+		if err != nil {
+			status := http.StatusBadGateway
+			if acpAuthRequired(err) {
+				status = http.StatusUnauthorized
+			}
+			nodeReply(w, status, map[string]any{"error": "Failed to fetch models: " + err.Error()})
+			return
+		}
+		nodeReply(w, 200, map[string]any{"provider": provider, "connectionId": connection["id"], "models": models})
+		return
+	}
+
+	// 2) Padrão de mercado: GET url com token no header (ou ?key=), tudo
+	// descrito em discovery.json — sem caso por nome aqui.
+	var config *providers.DiscoveryConfig
 	headers := map[string]string{"Content-Type": "application/json"}
 	target := ""
 	public := false
 	authHeader, authPrefix := "Authorization", "Bearer "
-	if config != nil {
-		target = config.URL
-		public = config.Public
-		authHeader = config.AuthHeader
-		authPrefix = config.AuthPrefix
-	}
 	if strings.HasPrefix(provider, "openai-compatible-") {
 		base := ttsString(metadata["baseUrl"])
 		if base == "" {
@@ -57,69 +107,24 @@ func (d *ProviderDiscovery) Get(w http.ResponseWriter, r *http.Request) {
 		target = base + "/models"
 		headers["x-api-key"] = ttsString(connection["apiKey"])
 		headers["anthropic-version"] = "2023-06-01"
-	}
-	switch provider {
-	case "claude", "anthropic":
-		target = "https://api.anthropic.com/v1/models"
-		authHeader = "x-api-key"
-		authPrefix = ""
-		headers["Anthropic-Version"] = "2023-06-01"
-	case "gemini":
-		target = "https://generativelanguage.googleapis.com/v1beta/models"
-	case "codex":
-		// chatgpt.com has no /responses/models listing; the real catalog is
-		// /codex/models, requires client_version and the CLI identity headers (#4202).
-		target = "https://chatgpt.com/backend-api/codex/models?client_version=0.159.0"
-		headers["User-Agent"] = "codex_cli_rs/0.159.0"
-		headers["originator"] = "codex_cli_rs"
-	case "qwen":
-		target = "https://portal.qwen.ai/v1/models"
-		if resource := strings.TrimSpace(ttsString(metadata["resourceUrl"])); resource != "" {
-			if strings.HasPrefix(resource, "http://") || strings.HasPrefix(resource, "https://") {
-				target = strings.TrimSuffix(resource, "/") + "/models"
-			} else {
-				target = "https://" + strings.TrimSuffix(resource, "/") + "/v1/models"
+	} else if config = providers.Discovery(provider); config != nil {
+		target, public = config.URL, config.Public
+		authHeader, authPrefix = config.AuthHeader, config.AuthPrefix
+		for key, value := range config.Headers {
+			headers[key] = value
+		}
+		if config.ResourcePath {
+			if resource := strings.TrimSpace(ttsString(metadata["resourceUrl"])); resource != "" {
+				if strings.HasPrefix(resource, "http://") || strings.HasPrefix(resource, "https://") {
+					target = strings.TrimSuffix(resource, "/") + "/models"
+				} else {
+					target = "https://" + strings.TrimSuffix(resource, "/") + "/v1/models"
+				}
 			}
 		}
-	case "antigravity":
-		// Catálogo 100% dinâmico: o mesmo fetchAvailableModels que alimenta
-		// o /v1/models do gateway (POST no host daily; genérico GET não serve).
-		entry, err := agAvailableModels(r.Context(), connection, d.Client)
-		if err != nil {
-			nodeReply(w, 502, map[string]any{"error": fmt.Sprintf("Failed to fetch models: %v", err)})
-			return
-		}
-		models := make([]any, 0, len(entry.models))
-		for _, item := range entry.models {
-			models = append(models, map[string]any{
-				"id":   strings.TrimPrefix(ttsString(item["id"]), "ag/"),
-				"name": item["name"],
-			})
-		}
-		nodeReply(w, 200, map[string]any{"provider": provider, "connectionId": connection["id"], "models": models})
-		return
-	case "antigravity-acp":
-		// Catálogo do próprio agy (session/new), com o mesmo cache do /v1/models.
-		// Alimenta o "Import models" e o picker de combos. Sem login → 401
-		// explícito pra dashboard pedir a conexão.
-		named, err := agpNamedModels(r.Context())
-		if err != nil {
-			status := http.StatusBadGateway
-			if acpAuthRequired(err) {
-				status = http.StatusUnauthorized
-			}
-			nodeReply(w, status, map[string]any{"error": fmt.Sprintf("Failed to fetch models: %v", err)})
-			return
-		}
-		models := make([]any, 0, len(named))
-		for _, item := range named {
-			models = append(models, item)
-		}
-		nodeReply(w, 200, map[string]any{"provider": provider, "connectionId": connection["id"], "models": models})
-		return
 	}
 	if target == "" {
-		nodeReply(w, 400, map[string]any{"error": fmt.Sprintf("Provider %s does not support models listing", provider)})
+		nodeReply(w, 400, map[string]any{"error": "Provider " + provider + " does not support models listing"})
 		return
 	}
 	token := ttsString(firstNonEmpty(metadata["copilotToken"], connection["accessToken"], connection["apiKey"]))
@@ -127,7 +132,7 @@ func (d *ProviderDiscovery) Get(w http.ResponseWriter, r *http.Request) {
 		nodeReply(w, 401, map[string]any{"error": "No valid token found"})
 		return
 	}
-	if provider == "gemini" {
+	if config != nil && config.KeyInQuery {
 		target += "?key=" + url.QueryEscape(token)
 	} else if token != "" && !public {
 		headers[authHeader] = authPrefix + token
@@ -171,20 +176,22 @@ func (d *ProviderDiscovery) Get(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	// codex entries use slug/display_name; the dashboard filters on id.
-	if provider == "codex" {
-		normalized := make([]any, 0, len(models.([]any)))
-		for _, item := range models.([]any) {
-			entry, ok := item.(map[string]any)
-			if !ok {
-				continue
+	// Formato "slug/display_name" (codex): normaliza pra id/name.
+	if list, ok := models.([]any); ok && len(list) > 0 {
+		if first, ok := list[0].(map[string]any); ok && first["slug"] != nil && first["id"] == nil {
+			normalized := make([]any, 0, len(list))
+			for _, item := range list {
+				entry, ok := item.(map[string]any)
+				if !ok {
+					continue
+				}
+				normalized = append(normalized, map[string]any{
+					"id":   entry["slug"],
+					"name": firstNonEmpty(entry["display_name"], entry["slug"]),
+				})
 			}
-			normalized = append(normalized, map[string]any{
-				"id":   entry["slug"],
-				"name": firstNonEmpty(entry["display_name"], entry["slug"]),
-			})
+			models = normalized
 		}
-		models = normalized
 	}
 	nodeReply(w, 200, map[string]any{"provider": provider, "connectionId": connection["id"], "models": models})
 }
