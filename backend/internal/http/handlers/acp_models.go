@@ -31,6 +31,8 @@ var (
 type agpModelsEntry struct {
 	at     time.Time
 	models []map[string]any
+	// named preserva {id, name, current} pra /api/providers/{id}/models.
+	named []map[string]any
 }
 
 // agpActiveConnection devolve a conexão ativa do provider antigravity-acp.
@@ -68,15 +70,31 @@ func agpAvailableModels(ctx context.Context) (*agpModelsEntry, error) {
 	}
 	process.closeSession(runCtx, session.SessionID)
 	entry := &agpModelsEntry{at: time.Now()}
-	for _, id := range session.ModelIDs {
+	for _, model := range session.Models {
+		id := agpModelPrefix + model.ID
 		entry.models = append(entry.models, map[string]any{
-			"id":       agpModelPrefix + id,
+			"id":       id,
 			"object":   "model",
 			"owned_by": "agp",
+		})
+		entry.named = append(entry.named, map[string]any{
+			"id":      model.ID,
+			"name":    firstNonEmptyString(model.Name, model.ID),
+			"current": model.Current,
 		})
 	}
 	agpModelsCache = entry
 	return entry, nil
+}
+
+// agpNamedModels devolve o catálogo com nomes (pra /api/providers/{id}/models
+// e o "Import models" da dashboard). Erro quando o agy não está logado.
+func agpNamedModels(ctx context.Context) ([]map[string]any, error) {
+	entry, err := agpAvailableModels(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return entry.named, nil
 }
 
 // agpUpstreamModel resolve o id público (agp/<modelId>) no modelId do ACP.

@@ -42,8 +42,8 @@ describe("ProvidersPage — Active/All display filter", () => {
 
   it("applies the filter to every provider list on the page", () => {
     const filters = src.match(/displayFilter === "all" \|\| isActiveProvider\(/g) || [];
-    // oauth, free, freeTier, apikey, webCookie, openai-compatible, anthropic-compatible
-    expect(filters.length).toBe(7);
+    // acp, oauth, free, freeTier, apikey, webCookie, openai-compatible, anthropic-compatible
+    expect(filters.length).toBe(8);
   });
 
   it("does not persist the choice (fresh default on every load)", () => {

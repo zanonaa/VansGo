@@ -369,6 +369,14 @@ func NewWithSPA(ready handlers.Readiness, authentication *auth.HTTP, nodes *hand
 			r.Options("/api/oauth/antigravity-acp/status", options("GET, HEAD, OPTIONS, POST"))
 			r.Post("/api/oauth/antigravity-acp/connect", oauthAPI.AntigravityACPConnect)
 			r.Options("/api/oauth/antigravity-acp/connect", options("OPTIONS, POST"))
+			// Login link + código: o agy --login roda no container e imprime a
+			// URL do Google; o usuário cola o código de volta na dashboard.
+			r.Post("/api/oauth/antigravity-acp/login/start", oauthAPI.AntigravityACPLoginStart)
+			r.Options("/api/oauth/antigravity-acp/login/start", options("OPTIONS, POST"))
+			r.Post("/api/oauth/antigravity-acp/login/submit", oauthAPI.AntigravityACPLoginSubmit)
+			r.Options("/api/oauth/antigravity-acp/login/submit", options("OPTIONS, POST"))
+			r.Post("/api/oauth/antigravity-acp/login/cancel", oauthAPI.AntigravityACPLoginCancel)
+			r.Options("/api/oauth/antigravity-acp/login/cancel", options("OPTIONS, POST"))
 			r.Get("/api/oauth/{provider}/{action}", oauthAPI.Route)
 			r.Post("/api/oauth/{provider}/{action}", oauthAPI.Route)
 			r.Options("/api/oauth/{provider}/{action}", options("GET, HEAD, OPTIONS, POST"))

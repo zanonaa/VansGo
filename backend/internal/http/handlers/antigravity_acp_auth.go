@@ -61,6 +61,39 @@ func (h *OAuthEngine) AntigravityACPStatus(w http.ResponseWriter, r *http.Reques
 	nodeReply(w, 200, map[string]any{"loggedIn": true, "binary": true, "email": agpAccountEmail(), "models": models})
 }
 
+// agpRegisterConnection registra (ou atualiza) a conexão do provider neste
+// host. É um login por host: se já há uma conexão do antigravity-acp, ela é
+// reaproveitada com o e-mail/status atuais — sem duplicata a cada reconnect.
+func (h *OAuthEngine) agpRegisterConnection(ctx context.Context) (map[string]any, error) {
+	data := map[string]any{
+		"provider":   "antigravity-acp",
+		"authType":   "oauth",
+		"name":       acpConnectionName,
+		"email":      agpAccountEmail(),
+		"testStatus": "active",
+	}
+	if h.ListConnections != nil {
+		active := true
+		existing, err := h.ListConnections(ctx, "antigravity-acp", &active)
+		if err == nil {
+			for _, connection := range existing {
+				if ttsString(connection["authType"]) != "oauth" {
+					continue
+				}
+				if h.UpdateConnection != nil {
+					if updated, err := h.UpdateConnection(ctx, ttsString(connection["id"]), map[string]any{
+						"email": data["email"], "testStatus": "active", "isActive": true,
+					}); err == nil {
+						return updated, nil
+					}
+				}
+				return connection, nil
+			}
+		}
+	}
+	return h.CreateConnection(ctx, data)
+}
+
 // AntigravityACPConnect valida a credencial e registra a conexão oauth do
 // provider neste host. Sem credencial → 409 com a orientação de login.
 func (h *OAuthEngine) AntigravityACPConnect(w http.ResponseWriter, r *http.Request) {
@@ -72,17 +105,11 @@ func (h *OAuthEngine) AntigravityACPConnect(w http.ResponseWriter, r *http.Reque
 		nodeReply(w, 409, map[string]string{"error": "Antigravity CLI is not signed in on this host. Run `agy acp --login` (works over SSH) and try again."})
 		return
 	}
-	data := map[string]any{
-		"provider":   "antigravity-acp",
-		"authType":   "oauth",
-		"name":       acpConnectionName,
-		"email":      agpAccountEmail(),
-		"testStatus": "active",
-	}
-	connection, err := h.CreateConnection(r.Context(), data)
+	connection, err := h.agpRegisterConnection(r.Context())
 	if err != nil {
 		nodeReply(w, 500, map[string]string{"error": "Failed to save connection"})
 		return
 	}
+	agpModelsCache = nil
 	nodeReply(w, 200, map[string]any{"success": true, "connection": map[string]any{"id": connection["id"], "provider": connection["provider"], "email": connection["email"], "displayName": connection["displayName"]}})
 }

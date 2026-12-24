@@ -21,6 +21,27 @@ def log(entry):
             handle.write(json.dumps(entry) + "\n")
 
 
+TOKEN_FILE = os.environ.get("FAKE_ACP_TOKEN_FILE", "")
+
+
+def has_token():
+    return bool(TOKEN_FILE) and os.path.exists(TOKEN_FILE)
+
+
+def write_token(gemini_dir, email):
+    # Espelha o agy: <gemini-dir>/antigravity-cli/antigravity-oauth-token-unified.
+    if gemini_dir:
+        target = os.path.join(gemini_dir, "antigravity-cli", "antigravity-oauth-token-unified")
+    else:
+        target = TOKEN_FILE
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with open(target, "w") as handle:
+        json.dump({"token": {"access_token": "fake"}, "auth_method": "consumer", "unified": True, "id_token_email": email}, handle)
+    session_file = target + "-session"
+    if not os.path.exists(session_file):
+        open(session_file, "w").close()
+
+
 def send(payload):
     sys.stdout.write(json.dumps(payload) + "\n")
     sys.stdout.flush()
@@ -61,7 +82,7 @@ def handle(msg):
             "agentInfo": {"name": "Fake Antigravity ACP Server", "version": "0.0.1"},
             "authMethods": [{"id": "oauth-personal", "name": "Continue with Google"}]}})
     elif method == "session/new":
-        if MODE == "auth":
+        if MODE == "auth" and not has_token():
             send({"jsonrpc": "2.0", "id": rid, "error": {"code": -32000, "message": "Authentication required"}})
             return
         send({"jsonrpc": "2.0", "id": rid, "result": {
@@ -95,6 +116,30 @@ def handle(msg):
 
 
 def main():
+    # `agy acp --login`: imprime a URL do Google, lê o código do stdin e
+    # grava o token quando o código é o esperado (mesmo contrato do agy real).
+    if "--login" in sys.argv:
+        print("Open this link in a browser to log in with Google:")
+        print()
+        print("  https://accounts.google.com/o/oauth2/auth?code_challenge=FAKE&client_id=fake")
+        print()
+        print("Then paste the authorization code, or the full URL of the page you land on, and press Enter:")
+        sys.stdout.flush()
+        for line in sys.stdin:
+            code = line.strip()
+            if not code:
+                print("login cancelled: no authorization code was entered")
+                return
+            if code.startswith("http"):
+                code = code.split("code=", 1)[-1].split("&", 1)[0]
+            if code == "valid-code":
+                gemini_dir = sys.argv[sys.argv.index("--gemini-dir") + 1] if "--gemini-dir" in sys.argv else None
+                write_token(gemini_dir, "fake-user@gmail.com")
+                print("Logged in as fake-user@gmail.com")
+                return
+            print("couldn't log in: token exchange failed: oauth2: \"invalid_grant\" \"Malformed auth code.\"")
+            return
+        return
     for line in sys.stdin:
         line = line.strip()
         if not line:

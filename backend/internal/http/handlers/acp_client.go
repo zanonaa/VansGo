@@ -463,6 +463,14 @@ type acpSessionInfo struct {
 	SessionID    string
 	ModelIDs     []string
 	CurrentModel string
+	// Models preserva id + displayName pra listagens da dashboard.
+	Models []acpModelEntry
+}
+
+type acpModelEntry struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Current bool   `json:"current"`
 }
 
 // newSession abre uma sessão ACP num cwd scratch (vazio), sem MCP servers.
@@ -477,7 +485,8 @@ func (p *acpProcess) newSession(ctx context.Context, cwd string) (*acpSessionInf
 		SessionID string `json:"sessionId"`
 		Models    struct {
 			AvailableModels []struct {
-				ModelID string `json:"modelId"`
+				ModelID     string `json:"modelId"`
+				DisplayName string `json:"displayName"`
 			} `json:"availableModels"`
 			CurrentModelID string `json:"currentModelId"`
 		} `json:"models"`
@@ -488,6 +497,7 @@ func (p *acpProcess) newSession(ctx context.Context, cwd string) (*acpSessionInf
 	info := &acpSessionInfo{SessionID: result.SessionID, CurrentModel: result.Models.CurrentModelID}
 	for _, m := range result.Models.AvailableModels {
 		info.ModelIDs = append(info.ModelIDs, m.ModelID)
+		info.Models = append(info.Models, acpModelEntry{ID: m.ModelID, Name: m.DisplayName, Current: m.ModelID == info.CurrentModel})
 	}
 	return info, nil
 }
