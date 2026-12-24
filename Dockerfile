@@ -49,10 +49,11 @@ RUN case "$TARGETARCH" in \
       amd64) artifact=rtk-x86_64-unknown-linux-musl.tar.gz; hash=79aa5b89c69566bbfeceb66c8a27cfbe52237fc7ee3e683115f43745a3262d21 ;; \
       arm64) artifact=rtk-aarch64-unknown-linux-gnu.tar.gz; hash=e8c2e1787f46017ea7c5a711b2bc6a7f7cf61c7ad69385b4c1e4daff1135dcd1 ;; \
       *) exit 1 ;; esac \
-    && curl -fsSL "https://github.com/rtk-ai/rtk/releases/download/v0.46.0/$artifact" -o /tmp/rtk.tar.gz \
+    && fetch() { for i in 1 2 3 4 5; do curl -fsSL "$1" -o "$2" && return 0; sleep $((i * 8)); done; return 1; } \
+    && fetch "https://github.com/rtk-ai/rtk/releases/download/v0.46.0/$artifact" /tmp/rtk.tar.gz \
     && echo "$hash  /tmp/rtk.tar.gz" | sha256sum -c - \
     && tar -xzf /tmp/rtk.tar.gz \
-    && curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/8dae5a750fe307d1fee105a2ff4a9d1ca54ac791/LICENSE -o LICENSE \
+    && fetch https://raw.githubusercontent.com/rtk-ai/rtk/8dae5a750fe307d1fee105a2ff4a9d1ca54ac791/LICENSE LICENSE \
     && echo '4044ade9c21d8b084d3d16a03375cf3b7e166b946a327bb37a3fbbdb53287cfd  LICENSE' | sha256sum -c -
 
 # Official PXPIPE runtime, pinned with npm integrity hashes.
@@ -77,7 +78,8 @@ RUN case "$TARGETARCH" in \
       amd64) url=https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/linux-x64/cli_linux_x64.tar.gz;  hash=ec5844c3130cd78b9ccdb10ec9bf6f6ec960933b4cc3efe7c23c6a80b4635591d2a4b3cc9d8e25c5afe0b60adddca3452cbea67112bade42f09240ad5e1d3272 ;; \
       arm64) url=https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/linux-arm/cli_linux_arm64.tar.gz; hash=4ccca64dd7eb8aafcc0513350f4d7f3b46c71c2a71751eca329a0c492b4c59fe627d9e741786dcba0fb02c70143747392eb1380573ce0629690868afee409265 ;; \
       *) echo "unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; esac \
-    && curl -fsSL "$url" -o /tmp/agy.tar.gz \
+    && fetch() { for i in 1 2 3 4 5; do curl -fsSL "$1" -o "$2" && return 0; sleep $((i * 8)); done; return 1; } \
+    && fetch "$url" /tmp/agy.tar.gz \
     && echo "$hash  /tmp/agy.tar.gz" | sha512sum -c - \
     && tar -xzf /tmp/agy.tar.gz \
     && test -f /out/antigravity \
