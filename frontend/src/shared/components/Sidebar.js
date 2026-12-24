@@ -45,6 +45,9 @@ export default function Sidebar({ onClose }) {
   const [isDisconnected, setIsDisconnected] = useState(false);
   const versionInfo = useAppVersion();
   const updateInfo = versionInfo?.hasUpdate ? versionInfo : null;
+  // Na imagem Docker não há self-update (atualizar = trocar a imagem): mostra
+  // o aviso de versão nova, mas sem botão de update nem comando de install.
+  const isDocker = versionInfo?.runtime === "docker";
   const [showUpdateModal, setShowUpdateModal] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [shutdownCountdown, setShutdownCountdown] = useState(0);
@@ -119,6 +122,7 @@ export default function Sidebar({ onClose }) {
               <span className="text-xs font-semibold text-green-600 dark:text-amber-500">
                 ↑ New version available: v{updateInfo.latestVersion}
               </span>
+              {!isDocker && (
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => setShowUpdateModal(true)}
@@ -136,6 +140,12 @@ export default function Sidebar({ onClose }) {
                   </code>
                 </button>
               </div>
+              )}
+              {isDocker && (
+                <p className="text-[10px] text-text-muted">
+                  Docker: pull the new image and recreate the container.
+                </p>
+              )}
               <div className="flex items-center mt-0.5">
                 <button
                   type="button"

@@ -102,8 +102,13 @@ func (v *Version) Get(w http.ResponseWriter, r *http.Request) {
 		update = newer(text, v.Current)
 	}
 	var build any
+	// runtime "docker" quando o binário roda na imagem publicada (o Dockerfile
+	// injeta RELEASE_BUILD_ID): aí não há self-update — atualizar é trocar a
+	// imagem. O frontend esconde o botão e mostra a orientação.
+	runtime := "native"
 	if id := os.Getenv("RELEASE_BUILD_ID"); id != "" {
 		build = id
+		runtime = "docker"
 	}
-	nodeReply(w, 200, map[string]any{"currentVersion": v.Current, "latestVersion": latest, "hasUpdate": update, "buildId": build})
+	nodeReply(w, 200, map[string]any{"currentVersion": v.Current, "latestVersion": latest, "hasUpdate": update, "buildId": build, "runtime": runtime})
 }
