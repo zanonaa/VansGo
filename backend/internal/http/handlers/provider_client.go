@@ -10,7 +10,7 @@ import (
 )
 
 // Ordem derivada de REGISTRY.features.usage; não expõe tokens ao dashboard.
-var usageProviderOrder = []string{"antigravity", "claude", "codebuddy-cn", "codex", "deepseek", "gemini-cli", "github", "glm-cn", "glm", "grok-cli", "kimi", "kiro", "minimax-cn", "minimax", "ollama", "opencode-go", "opencode-zen", "qoder", "vercel-ai-gateway", "codebuddy-intl", "freebuff", "zed", "qoder-cn"}
+var usageProviderOrder = []string{"antigravity", "antigravity-acp", "claude", "codebuddy-cn", "codex", "deepseek", "gemini-cli", "github", "glm-cn", "glm", "grok-cli", "kimi", "kiro", "minimax-cn", "minimax", "ollama", "opencode-go", "opencode-zen", "qoder", "vercel-ai-gateway", "codebuddy-intl", "freebuff", "zed", "qoder-cn"}
 var usageAPIKeyProviders = map[string]bool{"codebuddy-cn": true, "deepseek": true, "glm-cn": true, "glm": true, "kimi": true, "kiro": true, "minimax-cn": true, "minimax": true, "ollama": true, "opencode-go": true, "opencode-zen": true, "qoder": true, "vercel-ai-gateway": true, "codebuddy-intl": true, "qoder-cn": true}
 var clientSafeFields = strings.Fields("id provider authType name email displayName priority globalPriority isActive defaultModel testStatus lastError lastErrorAt errorCode expiresAt lastUsedAt consecutiveUseCount createdAt updatedAt")
 var clientSafePSD = strings.Fields("baseUrl azureEndpoint deployment apiVersion accountId region projectId resourceUrl proxyPoolId connectionProxyEnabled connectionProxyUrl connectionNoProxy githubLogin githubName githubEmail githubUserId username firstName lastName authMethod authKind profileArn")
