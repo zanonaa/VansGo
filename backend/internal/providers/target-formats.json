@@ -6,6 +6,7 @@
   "alicode": "openai",
   "anthropic": "claude",
   "antigravity": "antigravity",
+  "antigravity-acp": "antigravity-acp",
   "assemblyai": "openai",
   "azure": "openai",
   "baseten": "openai",
