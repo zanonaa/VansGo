@@ -49,9 +49,16 @@ func TestVercelUsageCredits(t *testing.T) {
 	u.providerUsage(w, httptest.NewRequest("GET", "/", nil), map[string]any{"provider": "vercel-ai-gateway", "apiKey": "key"})
 	var result map[string]any
 	json.Unmarshal(w.Body.Bytes(), &result)
-	quotas := result["quotas"].(map[string]any)
-	remaining := quotas["Remaining (USD)"].(map[string]any)
-	if remaining["remainingPercentage"] != float64(50) || remaining["remaining"] != 2.5 {
+	// Formato canônico: crédito é kind "credit" com moeda em total/used e
+	// remaining SEMPRE em % (antes "remaining" era 2.5 dólares e o frontend
+	// precisava saber qual campo ler).
+	byKey, list := canonicalRows(t, w.Body.Bytes())
+	if len(list) != 1 {
+		t.Fatalf("crédito é UMA linha: %v", list)
+	}
+	credit := byKey["Credits (USD)"]
+	// balance 2.50 + used 1.25 = total 3.75; remaining = 2.50/3.75 = 66.67%.
+	if credit["kind"] != "credit" || credit["currency"] != "USD" || credit["total"] != 3.75 || credit["used"] != 1.25 || credit["remaining"].(float64) < 66 || credit["remaining"].(float64) > 67 {
 		t.Fatal(result)
 	}
 }

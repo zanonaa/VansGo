@@ -10,63 +10,23 @@ import {
   getModelOptionsForProvider,
 } from "@/app/(dashboard)/dashboard/usage/components/ProviderLimits/utils.js";
 
-const FAMILY_WINDOWS = {
-  gemini_session: {
-    used: 22,
-    total: 1000,
-    resetAt: "2026-11-25T21:41:41.000Z",
-    remainingPercentage: 97.787046,
-    unlimited: false,
-    displayName: "Gemini (5h)",
-  },
-  gemini_weekly: {
-    used: 14,
-    total: 1000,
-    resetAt: "2026-12-02T11:41:41.000Z",
-    remainingPercentage: 98.56726,
-    unlimited: false,
-    displayName: "Gemini (Weekly)",
-  },
-  claude_gpt_session: {
-    used: 0,
-    total: 0,
-    resetAt: null,
-    remainingPercentage: 100,
-    unlimited: true,
-    displayName: "Claude & GPT (5h)",
-  },
-  claude_gpt_weekly: {
-    used: 0,
-    total: 1000,
-    resetAt: "2026-12-02T14:24:23.000Z",
-    remainingPercentage: 99.99257,
-    unlimited: false,
-    displayName: "Claude & GPT (Weekly)",
-  },
-};
+const FAMILY_WINDOWS = [
+    { key: "gemini_session", name: "Gemini (5h)", kind: "window", used: 22, total: 1000, remaining: 97.787046, resetAt: "2026-11-25T21:41:41.000Z", recurring: true, unlimited: false },
+    { key: "gemini_weekly", name: "Gemini (Weekly)", kind: "window", used: 14, total: 1000, remaining: 98.56726, resetAt: "2026-12-02T11:41:41.000Z", recurring: true, unlimited: false },
+    { key: "claude_gpt_session", name: "Claude & GPT (5h)", kind: "window", used: 0, total: 0, remaining: 100, resetAt: null, recurring: true, unlimited: true },
+    { key: "claude_gpt_weekly", name: "Claude & GPT (Weekly)", kind: "window", used: 0, total: 1000, remaining: 99.99257, resetAt: "2026-12-02T14:24:23.000Z", recurring: true, unlimited: false }
+  ];
 
-const PER_MODEL = {
-  "gemini-2.5-flash": {
-    used: 22,
-    total: 1000,
-    resetAt: "2026-11-25T21:41:41.000Z",
-    remainingPercentage: 97.787046,
-    unlimited: false,
-  },
-  "claude-opus-5-5-high": {
-    used: 3,
-    total: 1000,
-    resetAt: "2026-12-02T14:24:23.000Z",
-    remainingPercentage: 99.7,
-    unlimited: false,
-  },
-};
+const PER_MODEL = [
+  { key: "gemini-2.5-flash", name: "gemini-2.5-flash", kind: "window", used: 22, total: 1000, remaining: 97.787046, resetAt: "2026-11-25T21:41:41.000Z", recurring: true, unlimited: false },
+  { key: "claude-opus-5-5-high", name: "claude-opus-5-5-high", kind: "window", used: 3, total: 1000, remaining: 99.7, resetAt: "2026-12-02T14:24:23.000Z", recurring: true, unlimited: false }
+];
 
 describe("antigravity family quota groups", () => {
   it("parseQuotaData keeps family windows and forwards the unlimited flag", () => {
     const parsed = parseQuotaData("antigravity", {
       plan: "Free",
-      quotas: { ...FAMILY_WINDOWS, ...PER_MODEL },
+      quotas: [...FAMILY_WINDOWS, ...PER_MODEL],
     });
 
     const geminiSession = parsed.find((q) => q.modelKey === "gemini_session");
@@ -86,7 +46,7 @@ describe("antigravity family quota groups", () => {
   it("splitAntigravityFamilyQuotas groups windows per family and keeps models apart", () => {
     const parsed = parseQuotaData("antigravity", {
       plan: "Free",
-      quotas: { ...FAMILY_WINDOWS, ...PER_MODEL },
+      quotas: [...FAMILY_WINDOWS, ...PER_MODEL],
     });
     const { groups, models } = splitAntigravityFamilyQuotas(parsed);
 
@@ -111,18 +71,10 @@ describe("antigravity family quota groups", () => {
   it("handles Ultra's gemini_4_argon family and unknown future families", () => {
     const parsed = parseQuotaData("antigravity", {
       plan: "Ultra",
-      quotas: {
-        gemini_4_argon_session: {
-          used: 5,
-          total: 1000,
-          remainingPercentage: 99.5,
-        },
-        gemini_4_argon_weekly: {
-          used: 9,
-          total: 1000,
-          remainingPercentage: 99.1,
-        },
-      },
+      quotas: [
+        { key: "gemini_4_argon_session", name: "Gemini 4 Argon (5h)", kind: "window", used: 5, total: 1000, remaining: 99.5, resetAt: null, recurring: true, unlimited: false },
+        { key: "gemini_4_argon_weekly", name: "Gemini 4 Argon (Weekly)", kind: "window", used: 9, total: 1000, remaining: 99.1, resetAt: null, recurring: true, unlimited: false },
+      ],
     });
     const { groups, models } = splitAntigravityFamilyQuotas(parsed);
 

@@ -122,8 +122,10 @@ func (u *UsageContracts) providerUsage(w http.ResponseWriter, r *http.Request, c
 	provider := ttsString(connection["provider"])
 	fn, ok := usageRegistry[provider]
 	if !ok {
-		nodeReply(w, 200, map[string]any{"message": "Usage API not implemented for " + provider})
+		writeUsage(w, map[string]any{"message": "Usage API not implemented for " + provider})
 		return
 	}
-	nodeReply(w, 200, fn(u, r, provider, connection))
+	// Única saída: todo executor passa pelo formato canônico antes de chegar
+	// ao frontend (usage_canonical.go).
+	writeUsage(w, fn(u, r, provider, connection))
 }

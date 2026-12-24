@@ -1,12 +1,11 @@
 /**
- * Quota do antigravity-acp no tracker: o backend entrega quotas como mapa
- * {"gemini_weekly": {...}} (mesmo shape do antigravity HTTP). O tracker
- * agrupa por família via parseQuotaData → splitAntigravityFamilyQuotas.
+ * Quota do antigravity-acp no tracker. O backend entrega o formato CANÔNICO
+ * (array de {key,name,kind,used,total,remaining,resetAt}); o frontend só
+ * projeta (parseQuotaData) e agrupa por família (splitAntigravityFamilyQuotas).
  *
- * Regressão: parseQuotaData tinha um switch por nome sem "antigravity-acp",
- * que caía no default SEM modelKey/displayName — o card aparecia vazio.
- * Agora o default repassa esses campos: qualquer provider com quotas
- * "<family>_<session|weekly>" agrupa, sem case por nome.
+ * Regressão histórica: parseQuotaData tinha um switch por nome sem
+ * "antigravity-acp", que caía no default sem modelKey/displayName — o card
+ * aparecia vazio. Com o formato canônico há um caminho só, sem case por nome.
  */
 import { describe, it, expect } from "vitest";
 import { parseQuotaData, splitAntigravityFamilyQuotas } from "../../src/app/(dashboard)/dashboard/usage/components/ProviderLimits/utils.js";
@@ -14,12 +13,13 @@ import { parseQuotaData, splitAntigravityFamilyQuotas } from "../../src/app/(das
 // Payload real de /api/usage/{id} no dev (v2.1.149).
 const ACP_PAYLOAD = {
   plan: "Google AI Pro",
-  quotas: {
-    claude_gpt_session: { used: 20, total: 1000, resetAt: "2026-12-24T22:31:00.000Z", remainingPercentage: 98, unlimited: false, displayName: "Claude & GPT (Session)" },
-    claude_gpt_weekly: { used: 10, total: 1000, resetAt: "2026-12-31T17:31:00.000Z", remainingPercentage: 99, unlimited: false, displayName: "Claude & GPT (Weekly)" },
-    gemini_session: { used: 20, total: 1000, resetAt: "2026-12-24T21:52:00.000Z", remainingPercentage: 98, unlimited: false, displayName: "Gemini (Session)" },
-    gemini_weekly: { used: 70, total: 1000, resetAt: "2026-12-24T23:33:00.000Z", remainingPercentage: 93, unlimited: false, displayName: "Gemini (Weekly)" },
-  },
+  // Formato canônico (array) — é isto que /api/usage/{id} entrega.
+  quotas: [
+    { key: "claude_gpt_session", name: "Claude & GPT (Session)", kind: "window", used: 20, total: 1000, remaining: 98, resetAt: "2026-12-24T22:31:00.000Z", recurring: true, unlimited: false },
+    { key: "claude_gpt_weekly", name: "Claude & GPT (Weekly)", kind: "window", used: 10, total: 1000, remaining: 99, resetAt: "2026-12-31T17:31:00.000Z", recurring: true, unlimited: false },
+    { key: "gemini_session", name: "Gemini (Session)", kind: "window", used: 20, total: 1000, remaining: 98, resetAt: "2026-12-24T21:52:00.000Z", recurring: true, unlimited: false },
+    { key: "gemini_weekly", name: "Gemini (Weekly)", kind: "window", used: 70, total: 1000, remaining: 93, resetAt: "2026-12-24T23:33:00.000Z", recurring: true, unlimited: false },
+  ],
 };
 
 describe("antigravity-acp quota → family groups (regression: empty card)", () => {
@@ -42,7 +42,7 @@ describe("antigravity-acp quota → family groups (regression: empty card)", () 
       expect(g.weekly, `${g.id} 7d`).toBeTruthy();
     }
     const gemini = groups.find((g) => g.id === "gemini");
-    expect(gemini.weekly.remainingPercentage).toBe(93);
+    expect(gemini.weekly.remaining).toBe(93);
     expect(gemini.session.resetAt).toBe("2026-12-24T21:52:00.000Z");
   });
 
@@ -54,7 +54,7 @@ describe("antigravity-acp quota → family groups (regression: empty card)", () 
   });
 
   it("a provider with plain (non family) quotas keeps the table shape — no fake groups", () => {
-    const rows = parseQuotaData("never-seen", { quotas: { credits: { used: 1, total: 10 } } });
+    const rows = parseQuotaData("never-seen", { quotas: [{ key: "credits", name: "credits", kind: "window", used: 1, total: 10, remaining: 90, resetAt: null }] });
     expect(rows).toHaveLength(1);
     expect(splitAntigravityFamilyQuotas(rows).groups).toEqual([]);
   });
