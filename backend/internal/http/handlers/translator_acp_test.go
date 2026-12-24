@@ -317,3 +317,68 @@ func acpBody(t *testing.T, raw string) map[string]any {
 	}
 	return body
 }
+
+// acpResolveAuto: melhor nível disponível na ordem high → medium → low.
+func TestACPResolveAutoPicksBestLevel(t *testing.T) {
+	available := []string{
+		"gemini-4-neon-high", "gemini-4-neon-medium", "gemini-4-neon-low",
+		"claude-opus-5-5-medium", "claude-opus-5-5-low",
+		"claude-sonnet-5-5-high", "claude-sonnet-5-5-low",
+		"gemini-helium-xhigh",
+	}
+	cases := map[string]string{
+		"sonnet":  "claude-sonnet-5-5-high", // tem high
+		"opus":    "claude-opus-5-5-medium", // sem high → medium
+		"neon":    "gemini-4-neon-high",
+		"helium":  "gemini-helium-xhigh", // só xhigh
+		"carbon":  "",                    // família ausente
+		"unknown": "",
+	}
+	for family, want := range cases {
+		got, ok := acpResolveAuto(available, family)
+		if want == "" {
+			if ok {
+				t.Fatalf("%s: deveria falhar, veio %q", family, got)
+			}
+			continue
+		}
+		if !ok || got != want {
+			t.Fatalf("%s: veio %q (ok=%v), queria %q", family, got, ok, want)
+		}
+	}
+}
+
+// Pelo executor: agp/auto/claude-… chega como model "auto/sonnet" e a resposta
+// sai com o modelId real resolvido (claude-sonnet-5-5-high no catálogo fake).
+func TestACPAutoModelResolvesThroughExecutor(t *testing.T) {
+	send, logPath := acpHarness(t, "ok")
+	body := `{"model":"agp/auto/sonnet","messages":[{"role":"user","content":"oi"}]}`
+	w, request := acpRequest(body)
+	send.SendAntigravityACP(w, request, "antigravity-acp", "auto/sonnet", acpBody(t, body), "openai", false)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"model":"claude-sonnet-5-5-high"`) {
+		t.Fatalf("status %d: %s", w.Code, w.Body.String())
+	}
+	// set_model foi chamado com o id resolvido, não com "auto/sonnet".
+	for _, entry := range acpReadLog(t, logPath) {
+		if ttsString(entry["method"]) == "session/set_model" {
+			params, _ := entry["params"].(map[string]any)
+			if params["modelId"] != "claude-sonnet-5-5-high" {
+				t.Fatalf("set_model: %#v", params)
+			}
+			return
+		}
+	}
+	t.Fatal("set_model não chamado")
+}
+
+// Família que a conta não tem → 400 claro.
+func TestACPAutoModelFamilyMissing(t *testing.T) {
+	send, _ := acpHarness(t, "ok")
+	body := `{"model":"agp/auto/carbon","messages":[{"role":"user","content":"oi"}]}`
+	w, request := acpRequest(body)
+	send.SendAntigravityACP(w, request, "antigravity-acp", "auto/carbon", acpBody(t, body), "openai", false)
+	// Corpo é JSON: as aspas da mensagem vêm escapadas (\"carbon\").
+	if w.Code != 400 || !strings.Contains(w.Body.String(), `family \"carbon\"`) {
+		t.Fatalf("status %d: %s", w.Code, w.Body.String())
+	}
+}

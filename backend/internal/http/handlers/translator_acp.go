@@ -73,6 +73,19 @@ func (t *TranslatorSend) SendAntigravityACP(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	defer process.closeSession(context.WithoutCancel(r.Context()), session.SessionID)
+	// Modelos "auto/<família>" (auto/sonnet, auto/neon…) são resolvidos contra
+	// o catálogo real da conta: o melhor nível disponível na ordem
+	// high → medium → low (xhigh só se for o único da família). Assim o
+	// cliente pede a família e o gateway acompanha o que a conta tem — sem
+	// 400 quando um nível não existe no plano.
+	if strings.HasPrefix(model, "auto/") {
+		resolved, ok := acpResolveAuto(session.ModelIDs, strings.TrimPrefix(model, "auto/"))
+		if !ok {
+			fail(400, fmt.Sprintf("ACP: no model of family %q is available on this Antigravity account", strings.TrimPrefix(model, "auto/")))
+			return
+		}
+		model = resolved
+	}
 	if len(session.ModelIDs) > 0 && !containsString(session.ModelIDs, model) {
 		fail(400, fmt.Sprintf("ACP: unknown model %q for Antigravity", model))
 		return
@@ -205,6 +218,31 @@ func acpTurnTimeout() time.Duration {
 		return value
 	}
 	return 10 * time.Minute
+}
+
+// acpAutoPreference é a ordem de nível testada ao resolver "auto/<família>".
+// high primeiro (melhor qualidade amplamente disponível), depois medium/low;
+// xhigh entra só quando a família não tem nenhum dos anteriores.
+var acpAutoPreference = []string{"high", "medium", "low", "xhigh", "xhigh-low"}
+
+// acpResolveAuto devolve o modelId do melhor nível disponível da família.
+// Família é o sufixo depois do último "-" antes do nível (ex.:
+// claude-sonnet-5-5-high → "sonnet"; gemini-4-neon-low → "neon").
+func acpResolveAuto(available []string, family string) (string, bool) {
+	family = strings.ToLower(strings.TrimSpace(family))
+	for _, level := range acpAutoPreference {
+		suffix := "-" + level
+		for _, id := range available {
+			if !strings.HasSuffix(id, suffix) {
+				continue
+			}
+			base := strings.TrimSuffix(id, suffix)
+			if strings.Contains(base, "-"+family) || strings.HasSuffix(base, family) {
+				return id, true
+			}
+		}
+	}
+	return "", false
 }
 
 // acpStatusFor mapeia erros do ACP pra HTTP: -32000 (sem login) é 503 porque

@@ -98,6 +98,25 @@ func (d *ProviderDiscovery) Get(w http.ResponseWriter, r *http.Request) {
 		}
 		nodeReply(w, 200, map[string]any{"provider": provider, "connectionId": connection["id"], "models": models})
 		return
+	case "antigravity-acp":
+		// Catálogo do próprio agy (session/new), com o mesmo cache do /v1/models.
+		// Alimenta o "Import models" e o picker de combos. Sem login → 401
+		// explícito pra dashboard pedir a conexão.
+		named, err := agpNamedModels(r.Context())
+		if err != nil {
+			status := http.StatusBadGateway
+			if acpAuthRequired(err) {
+				status = http.StatusUnauthorized
+			}
+			nodeReply(w, status, map[string]any{"error": fmt.Sprintf("Failed to fetch models: %v", err)})
+			return
+		}
+		models := make([]any, 0, len(named))
+		for _, item := range named {
+			models = append(models, item)
+		}
+		nodeReply(w, 200, map[string]any{"provider": provider, "connectionId": connection["id"], "models": models})
+		return
 	}
 	if target == "" {
 		nodeReply(w, 400, map[string]any{"error": fmt.Sprintf("Provider %s does not support models listing", provider)})

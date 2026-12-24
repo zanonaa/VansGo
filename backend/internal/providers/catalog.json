@@ -375,7 +375,7 @@
   },
   {
     "id": "antigravity-acp",
-    "category": "oauth",
+    "category": "acp",
     "alias": "agp",
     "aliases": [],
     "name": "Antigravity (ACP)",

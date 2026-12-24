@@ -17,6 +17,7 @@ import {
   FREE_PROVIDERS,
   FREE_TIER_PROVIDERS,
   WEB_COOKIE_PROVIDERS,
+  ACP_PROVIDERS,
   OPENAI_COMPATIBLE_PREFIX,
   ANTHROPIC_COMPATIBLE_PREFIX,
 } from "@/shared/constants/providers";
@@ -313,6 +314,18 @@ export default function ProvidersPage() {
       .filter((p) => displayFilter === "all" || isActiveProvider(p.id, "apikey"));
   }, [providerNodes, matchSearch, displayFilter, isActiveProvider]);
 
+  // ACP Client providers (gateway spawns an official CLI over stdio). Same
+  // card and authType as OAuth: the login is the CLI's own flow.
+  const acpEntries = useMemo(() => {
+    return sortByPriority(
+      Object.entries(ACP_PROVIDERS)
+        .filter(([, info]) => !info.hidden && matchSearch(info.name))
+        .filter(([key]) => displayFilter === "all" || isActiveProvider(key, "oauth")),
+      getProviderAuthTypes,
+      "oauth",
+    );
+  }, [matchSearch, displayFilter, isActiveProvider, getProviderAuthTypes]);
+
   const oauthEntries = useMemo(() => {
     return sortByPriority(
       Object.entries(OAUTH_PROVIDERS)
@@ -407,6 +420,7 @@ export default function ProvidersPage() {
   }
 
   const hasAnyResult =
+    acpEntries.length > 0 ||
     oauthEntries.length > 0 ||
     freeEntries.length > 0 ||
     freeTierEntries.length > 0 ||
@@ -488,6 +502,39 @@ export default function ProvidersPage() {
           </div>
         )}
       </div>
+
+      {/* ACP Client Providers */}
+      {acpEntries.length > 0 && (
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-0.5">
+            <h2 className="text-lg sm:text-xl font-semibold flex items-center gap-2 leading-tight">
+              ACP Client Providers
+            </h2>
+            <p className="text-xs text-text-muted">
+              The official CLI runs inside VansGo and is driven over the Agent Client Protocol — no API keys, no direct upstream calls.
+            </p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+          {acpEntries.map(([key, info]) => {
+            const authTypes = getProviderAuthTypes(info, key);
+            return (
+            <ProviderCard
+              key={key}
+              providerId={key}
+              provider={info}
+              stats={getProviderStats(key, authTypes)}
+              authType={Array.isArray(authTypes) ? (authTypes[0] ?? "oauth") : authTypes}
+              circuitBreaker={getCircuitBreakerForProvider(key)}
+              onResetCircuit={resetCircuitBreaker}
+              onToggle={(active) => handleToggleProvider(key, authTypes, active)}
+            />
+            );
+          })}
+        </div>
+      </div>
+      )}
 
       {/* OAuth Providers */}
       {oauthEntries.length > 0 && (

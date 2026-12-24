@@ -51,6 +51,9 @@ func (u *UsageContracts) providerUsage(w http.ResponseWriter, r *http.Request, c
 			return
 		}
 		nodeReply(w, 200, normalizeDeepSeekUsage(data))
+	case "antigravity-acp":
+		// Quota pelo próprio agy (/usage do ACP, sem consumir turno de modelo).
+		u.antigravityACPUsage(w, r)
 	case "ollama":
 		if token == "" {
 			nodeReply(w, 200, map[string]any{"message": "Ollama Cloud API key not available."})

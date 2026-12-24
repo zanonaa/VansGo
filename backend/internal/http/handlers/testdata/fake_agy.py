@@ -21,6 +21,27 @@ def log(entry):
             handle.write(json.dumps(entry) + "\n")
 
 
+TOKEN_FILE = os.environ.get("FAKE_ACP_TOKEN_FILE", "")
+
+
+def has_token():
+    return bool(TOKEN_FILE) and os.path.exists(TOKEN_FILE)
+
+
+def write_token(gemini_dir, email):
+    # Espelha o agy: <gemini-dir>/antigravity-cli/antigravity-oauth-token-unified.
+    if gemini_dir:
+        target = os.path.join(gemini_dir, "antigravity-cli", "antigravity-oauth-token-unified")
+    else:
+        target = TOKEN_FILE
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with open(target, "w") as handle:
+        json.dump({"token": {"access_token": "fake"}, "auth_method": "consumer", "unified": True, "id_token_email": email}, handle)
+    session_file = target + "-session"
+    if not os.path.exists(session_file):
+        open(session_file, "w").close()
+
+
 def send(payload):
     sys.stdout.write(json.dumps(payload) + "\n")
     sys.stdout.flush()
@@ -61,14 +82,14 @@ def handle(msg):
             "agentInfo": {"name": "Fake Antigravity ACP Server", "version": "0.0.1"},
             "authMethods": [{"id": "oauth-personal", "name": "Continue with Google"}]}})
     elif method == "session/new":
-        if MODE == "auth":
+        if MODE == "auth" and not has_token():
             send({"jsonrpc": "2.0", "id": rid, "error": {"code": -32000, "message": "Authentication required"}})
             return
         send({"jsonrpc": "2.0", "id": rid, "result": {
             "sessionId": "fake-session-1",
             "models": {"availableModels": [
-                {"modelId": "gemini-helium-low", "displayName": "Gemini Helium (Low)"},
-                {"modelId": "claude-sonnet-5-5-high", "displayName": "Claude Sonnet 5.5 (High)"},
+                {"modelId": "gemini-helium-low", "name": "Gemini Helium (Low)"},
+                {"modelId": "claude-sonnet-5-5-high", "name": "Claude Sonnet 5.5 (High)"},
             ], "currentModelId": "gemini-helium-low"},
             "modes": {"availableModes": [{"id": "default", "name": "Default"}], "currentModeId": "default"},
             "_meta": {"antigravity": {"tier": {"name": "Google AI Pro", "id": "g1-pro-tier"}}}}})
@@ -81,6 +102,22 @@ def handle(msg):
         send({"jsonrpc": "2.0", "id": rid, "result": {}})
     elif method == "session/prompt":
         state["prompt_started"] = True
+        blocks = params.get("prompt", [])
+        text = blocks[0].get("text", "") if blocks else ""
+        if text == "/usage":
+            # Mesmo contrato do agy: slash command que não consome turno de
+            # modelo e responde as janelas por família em markdown.
+            for chunk in [
+                "### Session\n- Context: 0 / 1048576 tokens (0%)\n- Total tokens: 0\n\n### Quota\n",
+                "- **Gemini Models**\n  - Weekly Limit Remaining: 93% (resets 2026-12-24 20:33 -03)\n",
+                "  - Five Hour Limit Remaining: 98% (resets 2026-12-24 18:52 -03)\n",
+                "- **Claude and GPT models**\n  - Weekly Limit Remaining: 99% (resets 2026-12-31 14:31 -03)\n",
+                "  - Five Hour Limit Remaining: 99% (resets 2026-12-24 19:31 -03)\n",
+            ]:
+                notify("session/update", {"sessionId": params["sessionId"], "update": {
+                    "sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": chunk}}})
+            send({"jsonrpc": "2.0", "id": rid, "result": {"stopReason": "end_turn", "usage": {}}})
+            return
         emit_turn(params["sessionId"])
         send({"jsonrpc": "2.0", "id": rid, "result": {"stopReason": "end_turn", "usage": {
             "inputTokens": 11509, "outputTokens": 26, "cachedReadTokens": 0,
@@ -95,6 +132,30 @@ def handle(msg):
 
 
 def main():
+    # `agy acp --login`: imprime a URL do Google, lê o código do stdin e
+    # grava o token quando o código é o esperado (mesmo contrato do agy real).
+    if "--login" in sys.argv:
+        print("Open this link in a browser to log in with Google:")
+        print()
+        print("  https://accounts.google.com/o/oauth2/auth?code_challenge=FAKE&client_id=fake")
+        print()
+        print("Then paste the authorization code, or the full URL of the page you land on, and press Enter:")
+        sys.stdout.flush()
+        for line in sys.stdin:
+            code = line.strip()
+            if not code:
+                print("login cancelled: no authorization code was entered")
+                return
+            if code.startswith("http"):
+                code = code.split("code=", 1)[-1].split("&", 1)[0]
+            if code == "valid-code":
+                gemini_dir = sys.argv[sys.argv.index("--gemini-dir") + 1] if "--gemini-dir" in sys.argv else None
+                write_token(gemini_dir, "fake-user@gmail.com")
+                print("Logged in as fake-user@gmail.com")
+                return
+            print("couldn't log in: token exchange failed: oauth2: \"invalid_grant\" \"Malformed auth code.\"")
+            return
+        return
     for line in sys.stdin:
         line = line.strip()
         if not line:

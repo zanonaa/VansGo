@@ -165,6 +165,7 @@ import p158 from "./v1m.js";
 
 // Auto-generated: static imports for all registry entries
 import p68z from "./opencode-zen.js";
+import p6a from "./antigravity-acp.js";
 // Temporarily hidden — no tool calling support (trae SOLO agent / windsurf gRPC skip ToolCallChunk).
 // Re-enable by uncommenting both the import and the array entry below.
 // import p102 from "./trae.js";
@@ -178,6 +179,7 @@ export default [
   p4,
   p5,
   p6,
+  p6a,
   p7,
   p8,
   p9,

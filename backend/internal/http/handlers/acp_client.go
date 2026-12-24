@@ -463,6 +463,16 @@ type acpSessionInfo struct {
 	SessionID    string
 	ModelIDs     []string
 	CurrentModel string
+	// Models preserva id + displayName pra listagens da dashboard.
+	Models []acpModelEntry
+	// Plan é o tier da conta (_meta.antigravity.tier.name), ex. "Google AI Pro".
+	Plan string
+}
+
+type acpModelEntry struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Current bool   `json:"current"`
 }
 
 // newSession abre uma sessão ACP num cwd scratch (vazio), sem MCP servers.
@@ -476,18 +486,30 @@ func (p *acpProcess) newSession(ctx context.Context, cwd string) (*acpSessionInf
 	var result struct {
 		SessionID string `json:"sessionId"`
 		Models    struct {
+			// O agy real emite {modelId, name}; displayName é aceito por
+			// compatibilidade com variações do servidor.
 			AvailableModels []struct {
-				ModelID string `json:"modelId"`
+				ModelID     string `json:"modelId"`
+				Name        string `json:"name"`
+				DisplayName string `json:"displayName"`
 			} `json:"availableModels"`
 			CurrentModelID string `json:"currentModelId"`
 		} `json:"models"`
+		Meta struct {
+			Antigravity struct {
+				Tier struct {
+					Name string `json:"name"`
+				} `json:"tier"`
+			} `json:"antigravity"`
+		} `json:"_meta"`
 	}
 	if json.Unmarshal(raw, &result) != nil || result.SessionID == "" {
 		return nil, fmt.Errorf("agy acp: resposta de session/new inválida")
 	}
-	info := &acpSessionInfo{SessionID: result.SessionID, CurrentModel: result.Models.CurrentModelID}
+	info := &acpSessionInfo{SessionID: result.SessionID, CurrentModel: result.Models.CurrentModelID, Plan: result.Meta.Antigravity.Tier.Name}
 	for _, m := range result.Models.AvailableModels {
 		info.ModelIDs = append(info.ModelIDs, m.ModelID)
+		info.Models = append(info.Models, acpModelEntry{ID: m.ModelID, Name: firstNonEmptyString(m.Name, m.DisplayName), Current: m.ModelID == info.CurrentModel})
 	}
 	return info, nil
 }

@@ -116,10 +116,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends gosu ca-certifi
 # onnxruntime/numpy NÃO podem sair: exigidos pelo boot-check do upstream.
 COPY --from=rtk-builder /out/rtk /usr/local/bin/rtk
 COPY --from=rtk-builder /out/LICENSE /usr/share/licenses/rtk/LICENSE
-# Antigravity CLI (provider antigravity-acp). Sanity-check na build: o
-# binário precisa executar no runner (glibc) e responder à versão.
-COPY --from=agy-builder /out/agy /usr/local/bin/agy
-RUN agy --version
 COPY --from=token-savers /opt/token-savers /opt/token-savers
 COPY docker/headroom/requirements.txt /opt/headroom/requirements.txt
 RUN python3 -m venv /opt/headroom-venv \
