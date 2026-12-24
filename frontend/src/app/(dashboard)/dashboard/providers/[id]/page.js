@@ -99,10 +99,6 @@ export default function ProviderDetailPage() {
 
   const AG_RISK_STORAGE_KEY = "ag_risk_confirmed";
 
-  // Providers whose catalog is served per-connection by
-  // /api/providers/{id}/models (same list as ModelSelectModal's
-  // LIVE_CATALOG_PROVIDERS).
-  const LIVE_CATALOG_PROVIDER_IDS = new Set(["cursor", "antigravity-acp"]);
 
   const openOAuthConnection = () => {
     setShowOAuthModal(true);
@@ -168,7 +164,7 @@ export default function ProviderDetailPage() {
   const supportsApiKeyAuth = !!APIKEY_PROVIDERS[providerId] || authModes.includes("apikey");
   const isFreeNoAuth = !!FREE_PROVIDERS[providerId]?.noAuth;
   const staticModels = getModelsByProviderId(providerId);
-  const models = LIVE_CATALOG_PROVIDER_IDS.has(providerId) && liveModels.length > 0
+  const models = liveModels.length > 0
     ? liveModels
     : staticModels;
   const providerAlias = getProviderAlias(providerId);
@@ -545,14 +541,11 @@ export default function ProviderDetailPage() {
     fetchDisabledModels();
   }, [fetchConnections, fetchAliases, fetchCustomModels, fetchDisabledModels]);
 
-  // Some providers' model availability is account-specific and changes
-  // frequently (cursor; antigravity-acp reflects the signed-in Google
-  // account's tier). Load the active account's live catalog for the
-  // dashboard; the static registry remains the fallback while the request is
-  // pending or unavailable.
+  // A lista de modelos é a que a conexão ativa entrega
+  // (/api/providers/{id}/models → o provedor), para qualquer provider; o
+  // registry é só fallback enquanto a resposta não chega.
   useEffect(() => {
-    if (!LIVE_CATALOG_PROVIDER_IDS.has(providerId)) {
-      // Intentional reset when leaving a live-catalog provider.
+    if (!providerId) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setLiveModels([]);
       return;

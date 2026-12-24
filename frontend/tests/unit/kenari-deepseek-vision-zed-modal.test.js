@@ -8,10 +8,13 @@
  *   has vision:false.  Fix: add "deepseek-v4-1-flash" as an alias with the same
  *   vision:true entry.
  *
- * #4244 — Zed missing from SelectModelModal LIVE_CATALOG_PROVIDERS
- *   The hardcoded list ["cursor","cline","clinepass"] omitted "zed", so the
- *   Zed provider card was never fetched and never shown in the Combo picker.
- *   Fix: add "zed" to the list (and wire up the corresponding state/hook/ternary).
+ * #4244 — Zed missing from the combo picker (and the real fix)
+ *   Zed was missing because the picker only fetched live catalogs for a
+ *   hardcoded list of provider names (["cursor","cline","clinepass"]) with one
+ *   hook per name. Adding "zed" to the list "fixed" it — until the next
+ *   provider (antigravity-acp) hit the same wall twice. The real fix: the
+ *   picker asks EVERY active connection for its models
+ *   (/api/providers/{id}/models) and no longer knows provider names.
  */
 
 import { describe, it, expect, beforeAll } from "vitest";
@@ -50,31 +53,38 @@ describe("deepseek-v4-1-flash capabilities (#4293)", () => {
 import fs from "fs";
 import path from "path";
 
-describe("ModelSelectModal LIVE_CATALOG_PROVIDERS includes zed (#4244)", () => {
+describe("ModelSelectModal: models come from every active connection (#4244)", () => {
   let src;
   beforeAll(() => {
     const fileUrl = new URL("../../src/shared/components/ModelSelectModal.js", import.meta.url);
     src = fs.readFileSync(fileUrl, "utf-8");
   });
 
-  it("includes zed in LIVE_CATALOG_PROVIDERS", () => {
-    // Match the const definition line and verify zed is present
-    const match = src.match(/const LIVE_CATALOG_PROVIDERS\s*=\s*\[([^\]]+)\]/);
-    expect(match).toBeTruthy();
-    const list = match[1];
-    expect(list).toContain('"zed"');
+  it("has no hardcoded list of providers with live catalog", () => {
+    // The list was the bug: a provider only showed up if someone remembered
+    // to add its name here AND wire a hook AND a ternary. Gone.
+    expect(src).not.toMatch(/LIVE_CATALOG_PROVIDERS/);
+    expect(src).not.toMatch(/providerId === "(cursor|cline|clinepass|zed|antigravity-acp)"/);
   });
 
-  it("still includes cursor, cline, clinepass", () => {
-    const match = src.match(/const LIVE_CATALOG_PROVIDERS\s*=\s*\[([^\]]+)\]/);
-    const list = match[1];
-    expect(list).toContain('"cursor"');
-    expect(list).toContain('"cline"');
-    expect(list).toContain('"clinepass"');
+  it("asks every active connection for its models via /api/providers/{id}/models", () => {
+    expect(src).includes("fetch(`/api/providers/${connectionId}/models`");
+    // The hook is driven by the active connections, not by provider names.
+    expect(src).toMatch(/useConnectionModels\(isOpen, activeProviders\)/);
   });
 
-  it("zedModels hook call is present in the file", () => {
-    expect(src).toContain("zedModels");
-    expect(src).toContain("zedConnectionIds");
+  it("resolves a provider's models from all of its connections, deduped by id", () => {
+    expect(src).toMatch(/const providerLiveModels = \(providerId\) =>/);
+    expect(src).toMatch(/\.filter\(\(p\) => p\.provider === providerId\)/);
+    expect(src).toMatch(/connectionModels\[p\.id\]/);
+  });
+
+  it("uses that same source in the passthrough branch (zed, antigravity-acp…)", () => {
+    const passthrough = src.slice(src.indexOf("if (providerInfo.passthroughModels)"));
+    expect(passthrough).toMatch(/providerLiveModels\(providerId\)/);
+  });
+
+  it("keeps the registry only as fallback when nothing came from the provider", () => {
+    expect(src).toMatch(/liveModels\.length > 0\s*\? liveModels\s*: getModelsByProviderId\(providerId\)/);
   });
 });
