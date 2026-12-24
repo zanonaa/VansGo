@@ -128,6 +128,12 @@ RUN python3 -m venv /opt/headroom-venv \
   && chown -R app:app /opt/headroom-venv /opt/headroom \
   && rm /opt/headroom/requirements.txt \
   && /opt/headroom-venv/bin/python -c "from headroom.cli.proxy import ensure_proxy_dependencies as e; e()"
+# Antigravity CLI (provider antigravity-acp). Depois do venv de propósito: o
+# binário muda a cada release do agy e não pode invalidar a camada de 7 min do
+# headroom. Sanity-check na build: precisa executar no runner (glibc) e
+# responder à versão.
+COPY --from=agy-builder /out/agy /usr/local/bin/agy
+RUN agy --version
 COPY --from=go-builder /out/vansgo /app/vansgo
 COPY --from=spa-builder /app/frontend/dist /app/spa
 COPY docker/entrypoint.sh /entrypoint.sh
