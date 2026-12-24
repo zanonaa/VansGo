@@ -22,57 +22,43 @@ const PROVIDER_ORDER = [
 // Providers that need no auth — always show in model selector
 const NO_AUTH_PROVIDER_IDS = Object.keys(FREE_PROVIDERS).filter(id => FREE_PROVIDERS[id].noAuth);
 
-// Providers with per-account live catalogs via /api/providers/[id]/models.
-// Static registry stays as fallback when live fetch fails or is empty.
-// zed added in #4244: its backend customResolver already returns live models
-// but the frontend omitted it, hiding Zed entirely from the Combo picker.
-// antigravity-acp added with the ACP provider: its catalog is the agy's own
-// (session/new) and is served by the same per-connection route.
-const LIVE_CATALOG_PROVIDERS = ["cursor", "cline", "clinepass", "zed", "antigravity-acp"];
-
-// Fetch a provider's account-scoped catalog for every active connection and merge
-// the results. Entries collapse by model id on purpose: two connections of the
-// same provider produce the same picker value (`alias/id`), so keeping the first
-// avoids duplicate rows. There is no per-connection metadata to preserve beyond
-// {id,name}. Empty array means "nothing live" so callers keep the static fallback.
-function useLiveProviderModels(isOpen, connectionIds, label) {
-  const [models, setModels] = useState([]);
-  const idsKey = (connectionIds ?? []).join("|");
+// Fonte única de modelos: a lista de cada conexão ativa vem do backend
+// (/api/providers/{id}/models), que por sua vez pergunta ao provedor — agy
+// (session/new), cursor, openrouter /models, codex, etc. O picker não sabe
+// nem precisa saber QUEM é o provider: pergunta pra toda conexão ativa e
+// mostra o que voltou. Antes havia uma lista de nomes "com catálogo vivo"
+// (cursor, cline, zed…) com um hook por nome; um provider novo só aparecia
+// se alguém lembrasse de adicioná-lo em 3 lugares.
+function useConnectionModels(isOpen, connections) {
+  const [byConnection, setByConnection] = useState({});
+  const idsKey = connections.map((c) => c?.id).filter(Boolean).join("|");
 
   useEffect(() => {
-    const ids = idsKey ? idsKey.split("|") : [];
-    if (!isOpen || ids.length === 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- clearing the list when the modal closes is the point of this effect
-      setModels([]);
+    if (!isOpen || !idsKey) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clearing on close is the point
+      setByConnection({});
       return undefined;
     }
-
     let cancelled = false;
-    Promise.all(ids.map(async (connectionId) => {
-      const response = await fetch(`/api/providers/${connectionId}/models`, { cache: "no-store" });
-      if (!response.ok) return [];
-      const data = await response.json();
-      return Array.isArray(data.models) ? data.models : [];
-    }))
-      .then((modelLists) => {
-        if (cancelled) return;
-        const seen = new Set();
-        setModels(modelLists.flat().filter((model) => {
-          if (!model?.id || seen.has(model.id)) return false;
-          seen.add(model.id);
-          return true;
-        }));
-      })
-      .catch((error) => {
-        // Do not hide the static fallback when the account catalog is unavailable.
-        console.warn(`Unable to load ${label} models for selector:`, error);
-        if (!cancelled) setModels([]);
+    Promise.all(
+      idsKey.split("|").map(async (connectionId) => {
+        try {
+          const response = await fetch(`/api/providers/${connectionId}/models`, { cache: "no-store" });
+          if (!response.ok) return [connectionId, []];
+          const data = await response.json();
+          return [connectionId, Array.isArray(data.models) ? data.models : []];
+        } catch {
+          return [connectionId, []];
+        }
+      }),
+    )
+      .then((pairs) => {
+        if (!cancelled) setByConnection(Object.fromEntries(pairs));
       });
-
     return () => { cancelled = true; };
-  }, [isOpen, idsKey, label]);
+  }, [isOpen, idsKey]);
 
-  return models;
+  return byConnection;
 }
 
 export default function ModelSelectModal({
@@ -104,27 +90,7 @@ export default function ModelSelectModal({
   const [providerNodes, setProviderNodes] = useState([]);
   const [customModels, setCustomModels] = useState([]);
   const [disabledModels, setDisabledModels] = useState({});
-  // Cursor and Cline expose the usable catalog per account, so the static catalog is
-  // kept only as a fallback: it goes stale quickly and entitlements differ per account.
-  // Single map driven by LIVE_CATALOG_PROVIDERS so the constant cannot drift
-  // from the memos below; per-provider arrays stay referentially stable unless
-  // activeProviders itself changes.
-  const liveConnectionIdsByProvider = useMemo(() => {
-    const map = Object.fromEntries(LIVE_CATALOG_PROVIDERS.map((id) => [id, []]));
-    for (const p of activeProviders) {
-      if (p?.id && Object.prototype.hasOwnProperty.call(map, p.provider)) map[p.provider].push(p.id);
-    }
-    return map;
-  }, [activeProviders]);
-  const cursorConnectionIds = liveConnectionIdsByProvider.cursor;
-  const clineConnectionIds = liveConnectionIdsByProvider.cline;
-  const clinepassConnectionIds = liveConnectionIdsByProvider.clinepass;
-  const zedConnectionIds = liveConnectionIdsByProvider.zed;
-
-  const cursorModels = useLiveProviderModels(isOpen, cursorConnectionIds, "Cursor");
-  const clineModels = useLiveProviderModels(isOpen, clineConnectionIds, "Cline");
-  const clinepassModels = useLiveProviderModels(isOpen, clinepassConnectionIds, "ClinePass");
-  const zedModels = useLiveProviderModels(isOpen, zedConnectionIds, "Zed");
+  const connectionModels = useConnectionModels(isOpen, activeProviders);
 
   const fetchCombos = async () => {
     try {
@@ -238,6 +204,17 @@ export default function ModelSelectModal({
       return (indexA === -1 ? 999 : indexA) - (indexB === -1 ? 999 : indexB);
     });
 
+    // Modelos do provedor = união do que cada conexão ativa dele entrega
+    // via /api/providers/{id}/models (dedupe por id). É a lista do provedor,
+    // não uma escrita no registry — mesma fonte para qualquer provider.
+    const providerLiveModels = (providerId) => {
+      const seen = new Set();
+      return activeProviders
+        .filter((p) => p.provider === providerId)
+        .flatMap((p) => connectionModels[p.id] || [])
+        .filter((m) => (m?.id && !seen.has(m.id) ? (seen.add(m.id), true) : false));
+    };
+
     sortedProviderIds.forEach((providerId) => {
       const alias = getProviderAlias(providerId);
       const providerInfo = allProviders[providerId] || { name: providerId, color: "#666" };
@@ -255,6 +232,9 @@ export default function ModelSelectModal({
       }
 
       if (providerInfo.passthroughModels) {
+        const liveModels = providerLiveModels(providerId).map((m) => ({
+          id: m.id, name: m.name || m.id, value: `${alias}/${m.id}`, isLive: true,
+        }));
         const aliasModels = Object.entries(modelAliases)
           .filter(([, fullModel]) => fullModel.startsWith(`${alias}/`))
           .map(([aliasName, fullModel]) => ({
@@ -277,6 +257,7 @@ export default function ModelSelectModal({
         if (kindFilter && TYPED_KINDS.has(kindFilter)) {
           const registeredTyped = customRegisteredModels.filter((m) => getModelKind(m) === kindFilter);
           combined = [
+            ...liveModels,
             ...registeredTyped,
             ...getModelsByProviderId(providerId)
             .filter((m) => getModelKind(m) === kindFilter)
@@ -291,12 +272,12 @@ export default function ModelSelectModal({
         } else {
           // LLM/null kind: merge hardcoded models (e.g. mimo-free → mimo-auto) with user-added models
           const registeredLlms = customRegisteredModels.filter((m) => !getModelKind(m) || getModelKind(m) === "llm");
-          const seen = new Set([...aliasModels, ...registeredLlms].map((m) => m.value));
+          const seen = new Set([...liveModels, ...aliasModels, ...registeredLlms].map((m) => m.value));
           const hardcoded = getModelsByProviderId(providerId)
             .filter((m) => !getModelKind(m) || getModelKind(m) === "llm")
             .map((m) => ({ id: m.id, name: m.name, value: `${alias}/${m.id}`, kind: getModelKind(m) }))
             .filter((m) => !seen.has(m.value));
-          combined = [...registeredLlms, ...aliasModels.filter((m) => !registeredLlms.some((registered) => registered.value === m.value)), ...hardcoded];
+          combined = [...liveModels, ...registeredLlms, ...aliasModels.filter((m) => !registeredLlms.some((registered) => registered.value === m.value)), ...hardcoded];
         }
 
         if (combined.length > 0) {
@@ -361,7 +342,7 @@ export default function ModelSelectModal({
           hasModels: mergedModels.length > 0,
         };
       } else {
-        const liveModels = providerId === "cursor" ? cursorModels : providerId === "cline" ? clineModels : providerId === "clinepass" ? clinepassModels : providerId === "zed" ? zedModels : [];
+        const liveModels = providerLiveModels(providerId);
         const hardcodedModels = liveModels.length > 0
           ? liveModels
           : getModelsByProviderId(providerId);

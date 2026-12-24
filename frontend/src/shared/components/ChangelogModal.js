@@ -19,11 +19,27 @@ export default function ChangelogModal({ isOpen, onClose }) {
     if (!isOpen || hasFetched.current) return;
     hasFetched.current = true;
     setFetchState(prev => ({ ...prev, loading: true, error: "" }));
-    fetch(GITHUB_CONFIG.changelogUrl)
+    // GitHub Releases (uma por merge, criada pelo CI) → markdown. Cai pro
+    // CHANGELOG.md estático se a API não responder.
+    fetch(GITHUB_CONFIG.releasesUrl, { headers: { Accept: "application/vnd.github+json" } })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.text();
+        return res.json();
       })
+      .then((releases) => {
+        if (!Array.isArray(releases) || releases.length === 0) throw new Error("no releases");
+        return releases
+          .map((r) => {
+            const date = r.published_at ? r.published_at.slice(0, 10) : "";
+            const body = (r.body || "").trim();
+            return `## ${r.name || r.tag_name}${date ? ` — ${date}` : ""}\n\n${body || "_(no notes)_"}\n`;
+          })
+          .join("\n---\n\n");
+      })
+      .catch(() => fetch(GITHUB_CONFIG.changelogUrl).then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.text();
+      }))
       .then((md) => import("marked").then(({ marked }) => ({ md, marked })))
       .then(({ md, marked }) => {
         marked.setOptions({ gfm: true, breaks: true });

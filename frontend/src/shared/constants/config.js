@@ -9,6 +9,11 @@ export const APP_CONFIG = {
 
 // GitHub configuration
 export const GITHUB_CONFIG = {
+  repo: "zanonaa/VansGo",
+  // Fonte viva do changelog: cada merge em main vira uma Release no CI (com a
+  // mensagem do commit). O CHANGELOG.md do repo parou na 2.0.0.
+  releasesUrl: "https://api.github.com/repos/zanonaa/VansGo/releases?per_page=30",
+  // Fallback estático se a API falhar (rate limit, offline).
   changelogUrl: "https://raw.githubusercontent.com/zanonaa/VansGo/main/CHANGELOG.md",
 };
 
