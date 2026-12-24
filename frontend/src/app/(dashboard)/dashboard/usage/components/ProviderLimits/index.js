@@ -717,7 +717,7 @@ export default function ProviderLimits() {
   const antigravitySplits = useMemo(() => {
     const splits = new Map();
     connections.forEach((conn) => {
-      if (conn.provider !== "antigravity") return;
+      if (conn.provider !== "antigravity" && conn.provider !== "antigravity-acp") return;
       splits.set(
         conn.id,
         splitAntigravityFamilyQuotas(quotaData[conn.id]?.quotas),
@@ -1176,7 +1176,7 @@ export default function ProviderLimits() {
           const isResettingLimit = resettingLimitId === conn.id;
           const rowBusy = deletingId === conn.id || togglingId === conn.id || isResettingLimit;
           const antigravitySplit =
-            conn.provider === "antigravity"
+            conn.provider === "antigravity" || conn.provider === "antigravity-acp"
               ? antigravitySplits.get(conn.id) || EMPTY_FAMILY_SPLIT
               : EMPTY_FAMILY_SPLIT;
 
@@ -1400,7 +1400,7 @@ export default function ProviderLimits() {
                   <div className="text-center py-5">
                     <p className="text-xs text-text-muted">{quota.message}</p>
                   </div>
-                ) : conn.provider === "antigravity" ? (
+                ) : conn.provider === "antigravity" || conn.provider === "antigravity-acp" ? (
                   // agy-style: family groups only (Gemini, Claude & GPT, …).
                   // The backend's ~37 per-model rows are intentionally not
                   // rendered; the same data drives the group windows.

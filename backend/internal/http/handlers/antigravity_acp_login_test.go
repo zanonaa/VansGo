@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/zanonaa/VansGo/backend/internal/database"
@@ -145,5 +146,56 @@ func TestACPDiscoveryServesNamedCatalog(t *testing.T) {
 	}
 	if payload.Provider != "antigravity-acp" || len(payload.Models) != 2 || payload.Models[0].ID != "gemini-helium-low" || payload.Models[0].Name != "Gemini Helium (Low)" {
 		t.Fatalf("payload: %+v", payload)
+	}
+}
+
+// parseACPUsage com o texto real do `agy` (markdown do /usage): famílias e
+// janelas viram quotas["<family>_<window>"] no shape do painel; reset do agy
+// ("2026-12-24 20:33 -03") vira data.
+func TestACPParseUsageFromRealAgyText(t *testing.T) {
+	text := "### Session\n- Context: 0 / 1048576 tokens (0%)\n- Total tokens: 0\n\n### Quota\n" +
+		"- **Gemini Models**\n  - Weekly Limit Remaining: 93% (resets 2026-12-24 20:33 -03)\n" +
+		"  - Five Hour Limit Remaining: 98% (resets 2026-12-24 18:52 -03)\n" +
+		"- **Claude and GPT models**\n  - Weekly Limit Remaining: 99% (resets 2026-12-31 14:31 -03)\n" +
+		"  - Five Hour Limit Remaining: 99% (resets 2026-12-24 19:31 -03)\n"
+	now := time.Date(2026, 12, 24, 18, 0, 0, 0, time.UTC)
+	quotas := parseACPUsage(text, now)
+	for _, key := range []string{"gemini_weekly", "gemini_session", "claude_gpt_weekly", "claude_gpt_session"} {
+		if quotas[key] == nil {
+			t.Fatalf("faltou %s em %#v", key, quotas)
+		}
+	}
+	geminiWeekly := quotas["gemini_weekly"].(map[string]any)
+	if pxpipeNum(geminiWeekly["remainingPercentage"]) != 93 || pxpipeNum(geminiWeekly["used"]) != 70 || geminiWeekly["displayName"] != "Gemini (Weekly)" {
+		t.Fatalf("gemini_weekly: %#v", geminiWeekly)
+	}
+	if geminiWeekly["resetAt"] == nil {
+		t.Fatalf("resetAt ausente: %#v", geminiWeekly)
+	}
+	// Texto que mudou no agy não quebra: só não lista.
+	if len(parseACPUsage("something else entirely", now)) != 0 {
+		t.Fatal("texto desconhecido deveria ser vazio")
+	}
+}
+
+// Rota de quota do painel: um turno /usage no agy devolve plan + quotas no
+// formato que o ProviderLimits já renderiza por família.
+func TestACPUsageEndpointServesFamilyQuotas(t *testing.T) {
+	_, _ = acpHarness(t, "ok")
+	contracts := &UsageContracts{}
+	w := httptest.NewRecorder()
+	contracts.antigravityACPUsage(w, httptest.NewRequest("GET", "/api/usage/x", nil))
+	if w.Code != 200 {
+		t.Fatalf("status %d: %s", w.Code, w.Body.String())
+	}
+	var payload struct {
+		Plan   string         `json:"plan"`
+		Quotas map[string]any `json:"quotas"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload.Plan != "Google AI Pro" || len(payload.Quotas) != 4 {
+		t.Fatalf("payload: plan=%q quotas=%#v", payload.Plan, payload.Quotas)
 	}
 }

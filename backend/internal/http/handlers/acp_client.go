@@ -465,6 +465,8 @@ type acpSessionInfo struct {
 	CurrentModel string
 	// Models preserva id + displayName pra listagens da dashboard.
 	Models []acpModelEntry
+	// Plan é o tier da conta (_meta.antigravity.tier.name), ex. "Google AI Pro".
+	Plan string
 }
 
 type acpModelEntry struct {
@@ -493,11 +495,18 @@ func (p *acpProcess) newSession(ctx context.Context, cwd string) (*acpSessionInf
 			} `json:"availableModels"`
 			CurrentModelID string `json:"currentModelId"`
 		} `json:"models"`
+		Meta struct {
+			Antigravity struct {
+				Tier struct {
+					Name string `json:"name"`
+				} `json:"tier"`
+			} `json:"antigravity"`
+		} `json:"_meta"`
 	}
 	if json.Unmarshal(raw, &result) != nil || result.SessionID == "" {
 		return nil, fmt.Errorf("agy acp: resposta de session/new inválida")
 	}
-	info := &acpSessionInfo{SessionID: result.SessionID, CurrentModel: result.Models.CurrentModelID}
+	info := &acpSessionInfo{SessionID: result.SessionID, CurrentModel: result.Models.CurrentModelID, Plan: result.Meta.Antigravity.Tier.Name}
 	for _, m := range result.Models.AvailableModels {
 		info.ModelIDs = append(info.ModelIDs, m.ModelID)
 		info.Models = append(info.Models, acpModelEntry{ID: m.ModelID, Name: firstNonEmptyString(m.Name, m.DisplayName), Current: m.ModelID == info.CurrentModel})

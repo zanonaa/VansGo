@@ -34,7 +34,10 @@ export default {
   // /api/providers/{id}/models — same mechanism as cursor/zed.
   passthroughModels: true,
   features: {
-    usage: false,
+    // Quota tracker: served by the agy's own `/usage` (ACP slash command, no
+    // model turn consumed) — same family windows (Gemini / Claude & GPT,
+    // 5h + weekly) the direct provider reads from retrieveUserQuotaSummary.
+    usage: true,
   },
   // Static snapshot (Google AI Pro, agy 1.6.4) — fallback when the live
   // catalog is unavailable. ids are the ACP modelIds; "name" is the agy's

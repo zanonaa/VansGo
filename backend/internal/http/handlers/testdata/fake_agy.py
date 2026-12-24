@@ -102,6 +102,22 @@ def handle(msg):
         send({"jsonrpc": "2.0", "id": rid, "result": {}})
     elif method == "session/prompt":
         state["prompt_started"] = True
+        blocks = params.get("prompt", [])
+        text = blocks[0].get("text", "") if blocks else ""
+        if text == "/usage":
+            # Mesmo contrato do agy: slash command que não consome turno de
+            # modelo e responde as janelas por família em markdown.
+            for chunk in [
+                "### Session\n- Context: 0 / 1048576 tokens (0%)\n- Total tokens: 0\n\n### Quota\n",
+                "- **Gemini Models**\n  - Weekly Limit Remaining: 93% (resets 2026-12-24 20:33 -03)\n",
+                "  - Five Hour Limit Remaining: 98% (resets 2026-12-24 18:52 -03)\n",
+                "- **Claude and GPT models**\n  - Weekly Limit Remaining: 99% (resets 2026-12-31 14:31 -03)\n",
+                "  - Five Hour Limit Remaining: 99% (resets 2026-12-24 19:31 -03)\n",
+            ]:
+                notify("session/update", {"sessionId": params["sessionId"], "update": {
+                    "sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": chunk}}})
+            send({"jsonrpc": "2.0", "id": rid, "result": {"stopReason": "end_turn", "usage": {}}})
+            return
         emit_turn(params["sessionId"])
         send({"jsonrpc": "2.0", "id": rid, "result": {"stopReason": "end_turn", "usage": {
             "inputTokens": 11509, "outputTokens": 26, "cachedReadTokens": 0,
