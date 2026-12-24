@@ -22,15 +22,6 @@ export default {
     authType: "apikey",
     authHeader: "basic",
     format: "inworld",
-    models: [
-      {
-        id: "inworld-tts-1.5-mini",
-        name: "Inworld TTS 1.5 Mini ($0.01/min)"
-      },
-      {
-        id: "inworld-tts-1.5-max",
-        name: "Inworld TTS 1.5 Max ($0.025/min)"
-      }
-    ]
+  models: [],
   }
 };

@@ -8,7 +8,7 @@ export default {
     textIcon: "TT",
     website: "https://github.com/neonbjb/tortoise-tts"
   },
-  category: "freeTier",
+  category: "noauth",
   authType: "none",
   serviceKinds: [
     "tts"
@@ -19,12 +19,7 @@ export default {
     authType: "none",
     authHeader: "none",
     format: "tortoise",
-    models: [
-      {
-        id: "tortoise-v2",
-        name: "Tortoise v2"
-      }
-    ]
+  models: [],
   },
   hidden: true
 };

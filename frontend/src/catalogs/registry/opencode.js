@@ -10,7 +10,7 @@ export default {
     color: "#E87040",
     textIcon: "OC",
   },
-  category: "free",
+  category: "noauth",
   noAuth: true,
   transport: {
     baseUrl: "https://opencode.ai",

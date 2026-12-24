@@ -15,7 +15,7 @@ export default {
       apiKeyUrl: "https://api.airforce",
     },
   },
-  category: "freeTier",
+  category: "apikey",
   authType: "apikey",
   authModes: [
     "apikey",
@@ -28,16 +28,5 @@ export default {
       "X-Title": "Endpoint Proxy",
     },
   },
-  models: [
-    { id: "x-ai/grok-3", name: "Grok-3 (Free)", contextLength: 131072 },
-    { id: "x-ai/grok-2-1212", name: "Grok-2 1212 (Free)", contextLength: 131072 },
-    { id: "anthropic/claude-3.7-sonnet", name: "Claude 3.7 Sonnet (Free)", contextLength: 200000 },
-    { id: "qwen/qwen3-32b", name: "Qwen3 32B (Free)", contextLength: 128000 },
-    { id: "moonshot/kimi-k2.6", name: "Kimi K2.6 (Free)", contextLength: 262144 },
-    { id: "google/gemini-2.5-flash", name: "Gemini 2.5 Flash (Free)", contextLength: 1048576 },
-    { id: "deepseek/deepseek-v3", name: "DeepSeek V3 (Free)", contextLength: 262144 },
-    { id: "gpt-oss-120b", name: "GPT-OSS 120B (Free)", contextLength: 131072 },
-    { id: "gpt-oss-20b", name: "GPT-OSS 20B (Free)", contextLength: 131072 },
-    { id: "kimi-k2.7-code", name: "Kimi K2.7 Code (Free)", contextLength: 262144 },
-  ],
+  models: [],
 };

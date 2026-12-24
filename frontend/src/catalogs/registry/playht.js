@@ -21,16 +21,7 @@ export default {
     authType: "apikey",
     authHeader: "playht",
     format: "playht",
-    models: [
-      {
-        id: "PlayDialog",
-        name: "PlayDialog"
-      },
-      {
-        id: "Play3.0-mini",
-        name: "Play 3.0 Mini"
-      }
-    ]
+  models: [],
   },
   hidden: true
 };

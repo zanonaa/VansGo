@@ -18,8 +18,5 @@ export default {
       dropClientMetadata: true,
     },
   },
-  models: [
-    { id: "codestral-2508", name: "codestral-2508" },
-    { id: "codestral-latest", name: "codestral-latest" }
-  ],
+  models: [],
 };

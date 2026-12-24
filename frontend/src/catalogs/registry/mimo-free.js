@@ -10,15 +10,13 @@ export default {
     color: "#FF6900",
     textIcon: "MF",
   },
-  category: "free",
+  category: "noauth",
   noAuth: true,
   transport: {
     baseUrl: "https://api.xiaomimimo.com/api/free-ai/openai/chat",
     noAuth: true,
   },
-  models: [
-    { id: "mimo-auto", name: "MiMo Auto" },
-  ],
+  models: [],
   modelsFetcher: { url: "https://models.dev/api.json", type: "mimo-free" },
   passthroughModels: true,
 };

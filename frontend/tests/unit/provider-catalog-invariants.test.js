@@ -1,128 +1,37 @@
 import { describe, expect, it } from "vitest";
+import fs from "fs";
 import REGISTRY from "../../src/catalogs/registry/index.js";
+import { authModesOf } from "../../src/shared/constants/providers.js";
 
 const REQUIRED_ALIASES = ["gitlab", "mmf"];
-const PROTECTED = {
-  kimchi: {
-    category: "freeTier",
+const PROTECTED = {kimchi: {
+    category: "apikey",
     authType: "apikey",
     hasOAuth: true,
     authModes: ["apikey", "oauth"],
     serviceKinds: ["llm", "webSearch"],
-    modelIds: ["kimi-k2.7", "minimax-m3", "nemotron-3-ultra-fp4", "deepseek-v4-flash"],
-  },
-  nvidia: {
-    category: "freeTier",
+  },nvidia: {
+    category: "apikey",
     authType: "apikey",
     authModes: ["apikey"],
     serviceKinds: ["llm", "embedding"],
-    modelIds: [
-      "minimaxai/minimax-m2.7",
-      "minimaxai/minimax-m3",
-      "z-ai/glm-5.2",
-      "deepseek-ai/deepseek-v4-pro",
-      "deepseek-ai/deepseek-v4-flash",
-      "openai/gpt-oss-120b",
-      "openai/gpt-oss-20b",
-      "meta/llama-4-maverick-17b-128e-instruct",
-      "stepfun-ai/step-3.7-flash",
-      "nvidia/nemotron-3-ultra-550b-a55b",
-      "nvidia/nemotron-3-super-120b-a12b",
-      "nvidia/nv-embedqa-e5-v5",
-    ],
-  },
-  agentrouter: {
-    category: "freeTier",
+  },agentrouter: {
+    category: "apikey",
     authType: "apikey",
     hasOAuth: false,
     authModes: ["apikey"],
     serviceKinds: ["llm"],
-    modelIds: ["claude-opus-4-6", "claude-opus-4-8", "glm-5.2", "gpt-5.5", "gpt-5.6-sol", "kimi-k3"],
-  },
-  claude: {
+  },claude: {
     category: "oauth",
     alias: "cc",
     uiAlias: "cc",
-    modelIds: [
-      "claude-opus-4-8",
-      "claude-opus-4-7",
-      "claude-opus-4-6",
-      "claude-sonnet-4-6",
-      "claude-opus-4-5-20251101",
-      "claude-sonnet-4-5-20250929",
-      "claude-haiku-4-5-20251001",
-      "claude-opus-5",
-      "claude-sonnet-5",
-      "claude-fable-5-1",
-      "claude-fable-5",
-      "claude-sonnet-5-5",
-    ],
-  },
-  kiro: {
-    category: "free",
+  },kiro: {
+    category: "apikey",
     alias: "kr",
     uiAlias: "kr",
-    modelIds: [
-      "claude-opus-5.5",
-      "claude-opus-5.5-thinking",
-      "claude-opus-5.5-agentic",
-      "claude-opus-5.5-thinking-agentic",
-      "claude-opus-5",
-      "claude-opus-5-thinking",
-      "claude-opus-5-agentic",
-      "claude-opus-5-thinking-agentic",
-      "claude-opus-4.8",
-      "claude-opus-4.8-thinking",
-      "claude-opus-4.8-agentic",
-      "claude-opus-4.8-thinking-agentic",
-      "claude-opus-4.7",
-      "claude-opus-4.7-thinking",
-      "claude-opus-4.7-agentic",
-      "claude-opus-4.7-thinking-agentic",
-      "claude-opus-4.5",
-      "claude-opus-4.5-thinking",
-      "claude-opus-4.5-agentic",
-      "claude-opus-4.5-thinking-agentic",
-      "claude-sonnet-5",
-      "claude-sonnet-4.5",
-      "claude-haiku-4.5",
-      "deepseek-3.2",
-      "qwen3-coder-next",
-      "glm-5",
-      "MiniMax-M2.5",
-      "gpt-5.6-sol",
-      "gpt-5.6-terra",
-      "gpt-5.6-luna",
-      "claude-sonnet-5-thinking",
-      "claude-sonnet-4.5-thinking",
-      "claude-haiku-4.5-thinking",
-      "gpt-5.6-sol-thinking",
-      "gpt-5.6-terra-thinking",
-      "gpt-5.6-luna-thinking",
-      "claude-sonnet-5-agentic",
-      "claude-sonnet-4.5-agentic",
-      "claude-haiku-4.5-agentic",
-      "gpt-5.6-sol-agentic",
-      "gpt-5.6-terra-agentic",
-      "gpt-5.6-luna-agentic",
-      "claude-sonnet-5-thinking-agentic",
-      "claude-sonnet-4.5-thinking-agentic",
-      "claude-haiku-4.5-thinking-agentic",
-      "gpt-5.6-sol-thinking-agentic",
-      "gpt-5.6-terra-thinking-agentic",
-      "gpt-5.6-luna-thinking-agentic",
-    ],
-  },
-  sambanova: {
+  },sambanova: {
     category: "apikey",
     authType: "apikey",
-    modelIds: [
-      "MiniMax-M2.7",
-      "DeepSeek-V3.2",
-      "Llama-4-Maverick-17B-128E-Instruct",
-      "Meta-Llama-3.3-70B-Instruct",
-      "gpt-oss-120b",
-    ],
   },
 };
 
@@ -134,6 +43,18 @@ function modelKinds(entry, model) {
   if (model.kind) return [model.kind];
   return entry.serviceKinds?.length ? entry.serviceKinds.filter((kind) => kind === "llm") : ["llm"];
 }
+
+// authModesOf é a função de produção (providers.js) — o teste usa a mesma,
+// não uma cópia. authModes explícito > noAuth > authType/hasOAuth/category oauth.
+function deriveCategory(modes = []) {
+  const m = new Set(modes);
+  if (m.size === 1 && m.has("acp")) return "acp";
+  if (m.size === 1 && m.has("none")) return "noauth";
+  if (m.size === 1 && m.has("oauth")) return "oauth";
+  return "apikey";
+}
+
+const discoveryProviders = new Set(Object.keys(JSON.parse(fs.readFileSync(new URL("../../../backend/internal/providers/discovery.json", import.meta.url), "utf-8"))).concat(["antigravity", "antigravity-acp"]));
 
 describe("provider catalog invariants", () => {
   it("has no duplicate model IDs within a provider and service kind", () => {
@@ -159,18 +80,18 @@ describe("provider catalog invariants", () => {
     }
   });
 
-  it("preserves protected provider categories, auth, and model IDs", () => {
+  it("preserves protected provider categories and auth (configuration, not model lists)", () => {
     for (const [id, expected] of Object.entries(PROTECTED)) {
       const entry = REGISTRY.find((candidate) => candidate.id === id);
       expect(entry, `${id}: registry entry`).toBeDefined();
-      expect(entry.category, `${id}: category`).toBe(expected.category);
+      // Categoria = authType (#63): derivada de authModes, não escrita à mão.
+      expect(entry.category, `${id}: category derives from authModes`).toBe(deriveCategory(authModesOf(entry)));
       if (expected.authType) expect(entry.authType, `${id}: authType`).toBe(expected.authType);
       if (expected.hasOAuth !== undefined) expect(entry.hasOAuth, `${id}: hasOAuth`).toBe(expected.hasOAuth);
       if (expected.authModes) expect(entry.authModes, `${id}: authModes`).toEqual(expected.authModes);
       if (expected.serviceKinds) expect(entry.serviceKinds, `${id}: serviceKinds`).toEqual(expected.serviceKinds);
       if (expected.alias) expect(entry.alias, `${id}: alias`).toBe(expected.alias);
       if (expected.uiAlias) expect(entry.uiAlias, `${id}: uiAlias`).toBe(expected.uiAlias);
-      expect((entry.models || []).map(({ id: modelId }) => modelId), `${id}: model IDs`).toEqual(expected.modelIds);
     }
   });
 

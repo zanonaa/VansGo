@@ -12,7 +12,7 @@ export default {
       apiKeyUrl: "https://console.x.ai",
     },
   },
-  category: "oauth",
+  category: "apikey",
   authModes: [
     "oauth",
     "apikey",
@@ -27,12 +27,6 @@ export default {
     refreshUrl: "https://auth.x.ai/oauth2/token",
   },
   models: [
-    { id: "grok-4.6", name: "Grok 4.6" },
-    { id: "grok-4.5", name: "Grok 4.5" },
-    { id: "grok-4", name: "Grok 4" },
-    { id: "grok-4-fast-reasoning", name: "Grok 4 Fast Reasoning" },
-    { id: "grok-code-fast-1", name: "Grok Code Fast" },
-    { id: "grok-3", name: "Grok 3" },
     { id: "grok-2-image-1212", name: "Grok 2 Image", params: ["n","response_format"], kind: "image" },
     { id: "grok-imagine-video", name: "Grok Imagine Video", params: ["duration","aspect_ratio","resolution"], kind: "video" },
   ],

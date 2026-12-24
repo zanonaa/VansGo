@@ -34,8 +34,6 @@ export default {
   // "deepseek-ai/deepseek-v4.1-flash" returns 200 (verified live 2026-09-30).
   // The aliases are therefore a real rewrite, not dead flexibility.
   models: [
-    { id: "deepseek-ai/deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash" },
-    { id: "zai-org/glm-5.3-flash", name: "GLM 5.3 Flash" },
     { id: "deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash (short)", upstreamModelId: "deepseek-ai/deepseek-v4.1-flash" },
     { id: "glm-5.3-flash", name: "GLM 5.3 Flash (short)", upstreamModelId: "zai-org/glm-5.3-flash" },
   ],

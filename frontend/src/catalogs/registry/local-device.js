@@ -7,7 +7,7 @@ export default {
     color: "#64748B",
     textIcon: "LD"
   },
-  category: "freeTier",
+  category: "noauth",
   authType: "none",
   serviceKinds: [
     "tts"

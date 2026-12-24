@@ -13,7 +13,7 @@ export default {
     textIcon: "DS",
     website: "https://chat.deepseek.com",
   },
-  category: "webCookie",
+  category: "apikey",
   authType: "cookie",
   authHint: "Paste your session token (64-char Bearer, Authorization header value) from chat.deepseek.com",
   transport: {
@@ -21,8 +21,6 @@ export default {
     format: "deepseek-web",
     authType: "cookie",
   },
-  models: [
-    { id: "default", name: "DeepSeek Chat" },
-  ],
+  models: [],
   passthroughModels: true,
 };

@@ -47,11 +47,8 @@ export default {
     baseUrl: "https://api.meta.ai/v1/audio/transcriptions",
   },
   models: [
-    { id: "muse-spark", name: "Muse Spark" },
     { id: "muse-image-1.0", name: "Muse Image 1.0", kind: "image" },
     { id: "muse-voice-transcribe-1.0", name: "Muse Voice Transcribe 1.0", kind: "stt" },
-    { id: "sam-3.1", name: "SAM 3.1" },
-    { id: "llama-3.3-70b-instruct", name: "Llama 3.3 70B Instruct" },
   ],
   modelsFetcher: { url: "https://api.meta.ai/v1/models", type: "openai" },
   passthroughModels: true,
