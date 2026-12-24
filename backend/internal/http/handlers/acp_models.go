@@ -45,6 +45,17 @@ func agpActiveConnection(r *http.Request, g *Gateway) map[string]any {
 	return comboConnectionFor(r.Context(), "antigravity-acp", connections)
 }
 
+// agpAutoModels são os ids "auto/<família>" publicados no catálogo: o gateway
+// resolve pro melhor nível disponível na conta (high → medium → low).
+var agpAutoModels = []acpModelEntry{
+	{ID: "auto/sonnet", Name: "Claude Sonnet (auto)"},
+	{ID: "auto/opus", Name: "Claude Opus (auto)"},
+	{ID: "auto/neon", Name: "Gemini Neon (auto)"},
+	{ID: "auto/hydrogen", Name: "Gemini Hydrogen (auto)"},
+	{ID: "auto/carbon", Name: "Gemini Carbon (auto)"},
+	{ID: "auto/helium", Name: "Gemini Helium (auto)"},
+}
+
 // agpAvailableModels abre um agy acp, lê o catálogo do session/new e fecha.
 // O resultado fica em cache por agpModelsTTL; erro nunca derruba o endpoint.
 func agpAvailableModels(ctx context.Context) (*agpModelsEntry, error) {
@@ -70,6 +81,18 @@ func agpAvailableModels(ctx context.Context) (*agpModelsEntry, error) {
 	}
 	process.closeSession(runCtx, session.SessionID)
 	entry := &agpModelsEntry{at: time.Now()}
+	// auto/* primeiro: são os "pega essa família pra mim" do dia a dia.
+	for _, model := range agpAutoModels {
+		entry.models = append(entry.models, map[string]any{
+			"id":       agpModelPrefix + model.ID,
+			"object":   "model",
+			"owned_by": "agp",
+		})
+		entry.named = append(entry.named, map[string]any{
+			"id":   model.ID,
+			"name": model.Name,
+		})
+	}
 	for _, model := range session.Models {
 		id := agpModelPrefix + model.ID
 		entry.models = append(entry.models, map[string]any{

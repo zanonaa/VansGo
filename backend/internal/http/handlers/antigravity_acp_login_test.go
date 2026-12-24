@@ -144,8 +144,12 @@ func TestACPDiscoveryServesNamedCatalog(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &payload); err != nil {
 		t.Fatal(err)
 	}
-	if payload.Provider != "antigravity-acp" || len(payload.Models) != 2 || payload.Models[0].ID != "gemini-helium-low" || payload.Models[0].Name != "Gemini Helium (Low)" {
+	// 6 auto/* primeiro, depois o catálogo do agy com id + nome.
+	if payload.Provider != "antigravity-acp" || len(payload.Models) != 8 || payload.Models[0].ID != "auto/sonnet" {
 		t.Fatalf("payload: %+v", payload)
+	}
+	if payload.Models[6].ID != "gemini-helium-low" || payload.Models[6].Name != "Gemini Helium (Low)" {
+		t.Fatalf("catalogo do agy: %+v", payload.Models)
 	}
 }
 

@@ -43,6 +43,14 @@ export default {
   // catalog is unavailable. ids are the ACP modelIds; "name" is the agy's
   // own displayName.
   models: [
+    // auto/<family>: the gateway resolves to the best level the signed-in
+    // account offers (high → medium → low). Listed first on purpose.
+    { id: "auto/sonnet", name: "Claude Sonnet (auto)" },
+    { id: "auto/opus", name: "Claude Opus (auto)" },
+    { id: "auto/neon", name: "Gemini Neon (auto)" },
+    { id: "auto/hydrogen", name: "Gemini Hydrogen (auto)" },
+    { id: "auto/carbon", name: "Gemini Carbon (auto)" },
+    { id: "auto/helium", name: "Gemini Helium (auto)" },
     { id: "gemini-4-neon-high", name: "Gemini Neon (High)" },
     { id: "gemini-4-neon-xhigh", name: "Gemini Neon (XHigh)" },
     { id: "gemini-4-neon-medium", name: "Gemini Neon (Medium)" },
