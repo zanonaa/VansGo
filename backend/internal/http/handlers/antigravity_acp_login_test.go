@@ -144,12 +144,18 @@ func TestACPDiscoveryServesNamedCatalog(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &payload); err != nil {
 		t.Fatal(err)
 	}
-	// 6 auto/* primeiro, depois o catálogo do agy com id + nome.
-	if payload.Provider != "antigravity-acp" || len(payload.Models) != 8 || payload.Models[0].ID != "auto/sonnet" {
+	// Só o catálogo do agy (id + nome). auto/* são roteamento do gateway e
+	// NÃO são modelos do provedor: não entram no que o import oferece.
+	if payload.Provider != "antigravity-acp" || len(payload.Models) != 2 {
 		t.Fatalf("payload: %+v", payload)
 	}
-	if payload.Models[6].ID != "gemini-helium-low" || payload.Models[6].Name != "Gemini Helium (Low)" {
+	if payload.Models[0].ID != "gemini-helium-low" || payload.Models[0].Name != "Gemini Helium (Low)" {
 		t.Fatalf("catalogo do agy: %+v", payload.Models)
+	}
+	for _, m := range payload.Models {
+		if strings.HasPrefix(m.ID, "auto/") {
+			t.Fatalf("auto/* nao deveria estar na lista de import: %+v", payload.Models)
+		}
 	}
 }
 

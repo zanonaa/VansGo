@@ -81,16 +81,15 @@ func agpAvailableModels(ctx context.Context) (*agpModelsEntry, error) {
 	}
 	process.closeSession(runCtx, session.SessionID)
 	entry := &agpModelsEntry{at: time.Now()}
-	// auto/* primeiro: são os "pega essa família pra mim" do dia a dia.
+	// /v1/models do gateway: catálogo do agy + os ids auto/<família>, que são
+	// ROTEAMENTO do gateway (família → melhor nível da conta), não modelos do
+	// provedor. Por isso não entram em "named": o "Import models" só oferece
+	// o que o agy realmente entregou no session/new.
 	for _, model := range agpAutoModels {
 		entry.models = append(entry.models, map[string]any{
 			"id":       agpModelPrefix + model.ID,
 			"object":   "model",
 			"owned_by": "agp",
-		})
-		entry.named = append(entry.named, map[string]any{
-			"id":   model.ID,
-			"name": model.Name,
 		})
 	}
 	for _, model := range session.Models {
