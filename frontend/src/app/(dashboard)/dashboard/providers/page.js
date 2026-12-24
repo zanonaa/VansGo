@@ -18,6 +18,7 @@ import {
   FREE_TIER_PROVIDERS,
   WEB_COOKIE_PROVIDERS,
   ACP_PROVIDERS,
+  NOAUTH_PROVIDERS,
   OPENAI_COMPATIBLE_PREFIX,
   ANTHROPIC_COMPATIBLE_PREFIX,
 } from "@/shared/constants/providers";
@@ -132,23 +133,6 @@ export default function ProvidersPage() {
     if (!searchQuery.trim()) return true;
     if (!name) return false;
     return name.toLowerCase().includes(searchQuery.trim().toLowerCase());
-  };
-
-  // authTypes may be a fixed string or resolved per provider (dual-auth
-  // providers like glm/kimi persist apikey connections).
-  const sortByPriority = (entries, resolveAuthTypes) => {
-    const resolve = typeof resolveAuthTypes === "function" ? resolveAuthTypes : () => resolveAuthTypes;
-    return [...entries].sort(([ka, a], [kb, b]) => {
-      const pa = a.priority ?? 999;
-      const pb = b.priority ?? 999;
-      if (pa !== pb) return pa - pb;
-      const sa = getProviderStats(ka, resolve(ka, a));
-      const sb = getProviderStats(kb, resolve(kb, b));
-      const ca = sa.connected > 0 ? 1 : 0;
-      const cb = sb.connected > 0 ? 1 : 0;
-      if (ca !== cb) return cb - ca;
-      return (a.name || "").localeCompare(b.name || "");
-    });
   };
 
   const sortItemsByPriority = (items, authType) =>
@@ -314,95 +298,45 @@ export default function ProvidersPage() {
       .filter((p) => displayFilter === "all" || isActiveProvider(p.id, "apikey"));
   }, [providerNodes, matchSearch, displayFilter, isActiveProvider]);
 
-  // ACP Client providers (gateway spawns an official CLI over stdio). Same
-  // card and authType as OAuth: the login is the CLI's own flow.
-  const acpEntries = useMemo(() => {
-    return sortByPriority(
-      Object.entries(ACP_PROVIDERS)
+  // Categoria = authType: as seções da página são os authModes. Um provider
+  // dual (glm, kimi, xai…) aparece em API Key E OAuth; codex/claude só em
+  // OAuth; antigravity-acp em ACP Client; opencode/edge-tts em No Auth.
+  // Antes havia 6 listas com critérios diferentes (categoria, priority,
+  // noAuth…) e 29 providers com categoria incoerente com o auth real.
+  const sectionEntries = useMemo(() => {
+    const visible = (source, authType) =>
+      Object.entries(source)
         .filter(([, info]) => !info.hidden && matchSearch(info.name))
-        .filter(([key]) => displayFilter === "all" || isActiveProvider(key, "oauth")),
-      getProviderAuthTypes,
-      "oauth",
-    );
-  }, [matchSearch, displayFilter, isActiveProvider, getProviderAuthTypes]);
+        .filter(([key, info]) => displayFilter === "all" || isActiveProvider(key, getProviderAuthTypes(info, key)))
+        .sort(([ka, a], [kb, b]) => {
+          const ca = getProviderStats(ka, authType).connected > 0 ? 0 : 1;
+          const cb = getProviderStats(kb, authType).connected > 0 ? 0 : 1;
+          if (ca !== cb) return ca - cb;
+          const pa = a.priority ?? 999;
+          const pb = b.priority ?? 999;
+          if (pa !== pb) return pa - pb;
+          return (a.name || "").localeCompare(b.name || "");
+        });
+    return {
+      acp: visible(ACP_PROVIDERS, "oauth"),
+      oauth: visible(OAUTH_PROVIDERS, "oauth"),
+      apikey: visible(APIKEY_PROVIDERS, "apikey"),
+      noauth: visible(NOAUTH_PROVIDERS, "oauth"),
+    };
+  }, [matchSearch, displayFilter, isActiveProvider, getProviderAuthTypes, getProviderStats]);
 
-  const oauthEntries = useMemo(() => {
-    return sortByPriority(
-      Object.entries(OAUTH_PROVIDERS)
+  const acpEntries = sectionEntries.acp;
+  const oauthEntries = sectionEntries.oauth;
+  const apikeyEntries = sectionEntries.apikey;
+  // "Free" passa a ser "No Auth" (opencode, edge-tts…): sem chave, sem login.
+  const freeEntries = sectionEntries.noauth;
+  const webCookieEntries = useMemo(
+    () =>
+      Object.entries(WEB_COOKIE_PROVIDERS)
         .filter(([, info]) => !info.hidden && matchSearch(info.name))
-        // Dual-auth providers (glm/kimi persist apikey connections) count both
-        // modes, same as the Free Tier cards — otherwise the card shows "No
-        // connections" while the detail page lists them.
-        .filter(([key, info]) => displayFilter === "all" || isActiveProvider(key, getProviderAuthTypes(info, key))),
-      getProviderAuthTypes,
-      "oauth",
-    );
-  }, [matchSearch, displayFilter, isActiveProvider]);
-
-  const freeEntries = useMemo(() => {
-    return Object.entries(FREE_PROVIDERS)
-      .filter(([, info]) => !info.hidden && matchSearch(info.name))
-      .filter(([key]) => displayFilter === "all" || isActiveProvider(key, "oauth"))
-      .sort(([, a], [, b]) => (b.noAuth ? 1 : 0) - (a.noAuth ? 1 : 0));
-  }, [matchSearch, displayFilter, isActiveProvider]);
-
-  // Free Tier cards may be OAuth-only (e.g. Kimchi) or dual-auth. Use the
-  // registry auth modes instead of assuming every card is API-key-only.
-  const freeTierEntries = useMemo(() => {
-    return Object.entries(FREE_TIER_PROVIDERS)
-      .filter(
-        ([, info]) =>
-          !info.hidden &&
-          matchSearch(info.name) &&
-          (info.serviceKinds ?? ["llm"]).includes("llm"),
-      )
-      .filter(([key, info]) => displayFilter === "all" || isActiveProvider(key, getProviderAuthTypes(info, key)))
-      .sort(([ka, a], [kb, b]) => {
-        const pa = a.priority ?? 999;
-        const pb = b.priority ?? 999;
-        if (pa !== pb) return pa - pb;
-        const noAuthDiff = (b.noAuth ? 1 : 0) - (a.noAuth ? 1 : 0);
-        if (noAuthDiff !== 0) return noAuthDiff;
-        const ca = getProviderStats(ka, getProviderAuthTypes(a, ka)).connected > 0 ? 0 : 1;
-        const cb = getProviderStats(kb, getProviderAuthTypes(b, kb)).connected > 0 ? 0 : 1;
-        if (ca !== cb) return ca - cb;
-        return (a.name || "").localeCompare(b.name || "");
-      });
-  }, [matchSearch, displayFilter, isActiveProvider, getProviderStats]);
-
-  // API Key: connected providers first, then alphabetical by name
-  const apikeyEntries = useMemo(() => {
-    return Object.entries(APIKEY_PROVIDERS)
-      .filter(
-        ([, info]) =>
-          !info.hidden &&
-          (info.serviceKinds ?? ["llm"]).includes("llm") &&
-          matchSearch(info.name),
-      )
-      .filter(([key]) => displayFilter === "all" || isActiveProvider(key, "apikey"))
-      .sort(([ka, a], [kb, b]) => {
-        const ca = getProviderStats(ka, "apikey").total > 0 ? 0 : 1;
-        const cb = getProviderStats(kb, "apikey").total > 0 ? 0 : 1;
-        if (ca !== cb) return ca - cb;
-        return (a.name || "").localeCompare(b.name || "");
-      });
-  }, [matchSearch, displayFilter, isActiveProvider, getProviderStats]);
-
-  const webCookieEntries = useMemo(() => {
-    return Object.entries(WEB_COOKIE_PROVIDERS)
-      .filter(
-        ([, info]) =>
-          !info.hidden &&
-          matchSearch(info.name),
-      )
-      .filter(([key]) => displayFilter === "all" || isActiveProvider(key, "cookie"))
-      .sort(([ka, a], [kb, b]) => {
-        const ca = getProviderStats(ka, "cookie").total > 0 ? 0 : 1;
-        const cb = getProviderStats(kb, "cookie").total > 0 ? 0 : 1;
-        if (ca !== cb) return ca - cb;
-        return (a.name || "").localeCompare(b.name || "");
-      });
-  }, [matchSearch, displayFilter, isActiveProvider, getProviderStats]);
+        .filter(([key]) => displayFilter === "all" || isActiveProvider(key, "cookie")),
+    [matchSearch, displayFilter, isActiveProvider],
+  );
   const isApikeySearching = !!searchQuery.trim();
   const visibleApikeyEntries =
     isApikeySearching || showAllApikey
@@ -423,7 +357,6 @@ export default function ProvidersPage() {
     acpEntries.length > 0 ||
     oauthEntries.length > 0 ||
     freeEntries.length > 0 ||
-    freeTierEntries.length > 0 ||
     apikeyEntries.length > 0 ||
     webCookieEntries.length > 0 ||
     compatibleProviders.length > 0 ||
@@ -585,12 +518,12 @@ export default function ProvidersPage() {
       </div>
       )}
 
-      {/* Free Tier Providers */}
-      {(freeEntries.length > 0 || freeTierEntries.length > 0) && (
+      {/* Free Providers — noAuth: sem chave, sem login */}
+      {freeEntries.length > 0 && (
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="text-lg sm:text-xl font-semibold flex items-center gap-2 leading-tight">
-            Free Tier Providers
+            Free Providers
           </h2>
           <button
             onClick={() => handleBatchTest("free")}
@@ -631,19 +564,6 @@ export default function ProvidersPage() {
                 onToggle={(active) =>
                   handleToggleProvider(key, freeAuthTypes, active)
                 }
-              />
-            );
-          })}
-          {freeTierEntries.map(([key, info]) => {
-            const freeAuthTypes = getProviderAuthTypes(info, key);
-            return (
-              <ApiKeyProviderCard
-                key={key}
-                providerId={key}
-                provider={info}
-                stats={getProviderStats(key, freeAuthTypes)}
-                authType={Array.isArray(freeAuthTypes) ? (freeAuthTypes[0] ?? "apikey") : freeAuthTypes}
-                onToggle={(active) => handleToggleProvider(key, freeAuthTypes, active)}
               />
             );
           })}

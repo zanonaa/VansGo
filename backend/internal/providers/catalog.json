@@ -1,51 +1,62 @@
 [
   {
     "id": "gemini-cli",
-    "category": "free",
+    "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "gc",
     "aliases": [],
     "name": "Gemini CLI",
     "displayName": "gemini-cli",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "kiro",
-    "category": "free",
+    "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "kr",
     "aliases": [],
     "name": "Kiro AI",
     "displayName": "kiro",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "mimo-free",
-    "category": "free",
+    "category": "noauth",
+    "authModes": [
+      "none"
+    ],
     "alias": "mmf",
     "aliases": [],
     "name": "MiMo Code Free",
     "displayName": "mimo-free",
     "noAuth": true,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "opencode",
-    "category": "free",
+    "category": "noauth",
+    "authModes": [
+      "none"
+    ],
     "alias": "oc",
     "aliases": [],
     "name": "OpenCode Free",
     "displayName": "opencode",
     "noAuth": true,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "devin-cli",
-    "category": "free",
+    "category": "noauth",
+    "authModes": [
+      "none"
+    ],
     "alias": "dv",
     "aliases": [
       "devin"
@@ -53,27 +64,27 @@
     "name": "Devin CLI",
     "displayName": "devin-cli",
     "noAuth": true,
-    "serviceKinds": [],
-    "authModes": [
-      "none"
-    ]
+    "serviceKinds": []
   },
   {
     "id": "freebuff",
-    "category": "free",
+    "category": "oauth",
+    "authModes": [
+      "oauth"
+    ],
     "alias": "fb",
     "aliases": [],
     "name": "Freebuff",
     "displayName": "freebuff",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": [
-      "oauth"
-    ]
+    "serviceKinds": []
   },
   {
     "id": "agentrouter",
-    "category": "freeTier",
+    "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "agentrouter",
     "aliases": [],
     "name": "AgentRouter",
@@ -81,14 +92,14 @@
     "noAuth": false,
     "serviceKinds": [
       "llm"
-    ],
-    "authModes": [
-      "apikey"
     ]
   },
   {
     "id": "byteplus",
-    "category": "freeTier",
+    "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "bpm",
     "aliases": [
       "bpm"
@@ -98,12 +109,14 @@
     "noAuth": false,
     "serviceKinds": [
       "llm"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "cloudflare-ai",
-    "category": "freeTier",
+    "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "cf",
     "aliases": [
       "cf"
@@ -114,14 +127,14 @@
     "serviceKinds": [
       "llm",
       "image"
-    ],
-    "authModes": [
-      "apikey"
     ]
   },
   {
     "id": "coqui",
-    "category": "freeTier",
+    "category": "noauth",
+    "authModes": [
+      "none"
+    ],
     "alias": "coqui",
     "aliases": [],
     "name": "Coqui TTS",
@@ -129,12 +142,14 @@
     "noAuth": true,
     "serviceKinds": [
       "tts"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "edge-tts",
-    "category": "freeTier",
+    "category": "noauth",
+    "authModes": [
+      "none"
+    ],
     "alias": "edge-tts",
     "aliases": [],
     "name": "Edge TTS",
@@ -142,12 +157,14 @@
     "noAuth": true,
     "serviceKinds": [
       "tts"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "gemini",
-    "category": "freeTier",
+    "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "gemini",
     "aliases": [],
     "name": "Gemini",
@@ -161,14 +178,14 @@
       "webSearch",
       "tts",
       "stt"
-    ],
-    "authModes": [
-      "apikey"
     ]
   },
   {
     "id": "google-tts",
-    "category": "freeTier",
+    "category": "noauth",
+    "authModes": [
+      "none"
+    ],
     "alias": "google-tts",
     "aliases": [],
     "name": "Google TTS",
@@ -176,12 +193,15 @@
     "noAuth": true,
     "serviceKinds": [
       "tts"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "kimchi",
-    "category": "freeTier",
+    "category": "apikey",
+    "authModes": [
+      "oauth",
+      "apikey"
+    ],
     "alias": "kimchi",
     "aliases": [],
     "name": "Kimchi",
@@ -190,15 +210,14 @@
     "serviceKinds": [
       "llm",
       "webSearch"
-    ],
-    "authModes": [
-      "apikey",
-      "oauth"
     ]
   },
   {
     "id": "local-device",
-    "category": "freeTier",
+    "category": "noauth",
+    "authModes": [
+      "none"
+    ],
     "alias": "local-device",
     "aliases": [],
     "name": "Local Device",
@@ -206,12 +225,14 @@
     "noAuth": true,
     "serviceKinds": [
       "tts"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "nvidia",
-    "category": "freeTier",
+    "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "nvidia",
     "aliases": [],
     "name": "NVIDIA NIM",
@@ -220,14 +241,14 @@
     "serviceKinds": [
       "llm",
       "embedding"
-    ],
-    "authModes": [
-      "apikey"
     ]
   },
   {
     "id": "ollama",
-    "category": "freeTier",
+    "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "ollama",
     "aliases": [],
     "name": "Ollama Cloud",
@@ -235,12 +256,14 @@
     "noAuth": false,
     "serviceKinds": [
       "llm"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "openrouter",
-    "category": "freeTier",
+    "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "openrouter",
     "aliases": [],
     "name": "OpenRouter",
@@ -252,14 +275,14 @@
       "tts",
       "imageToText",
       "video"
-    ],
-    "authModes": [
-      "apikey"
     ]
   },
   {
     "id": "searxng",
-    "category": "freeTier",
+    "category": "noauth",
+    "authModes": [
+      "none"
+    ],
     "alias": "searxng",
     "aliases": [],
     "name": "SearXNG",
@@ -267,12 +290,14 @@
     "noAuth": true,
     "serviceKinds": [
       "webSearch"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "tortoise",
-    "category": "freeTier",
+    "category": "noauth",
+    "authModes": [
+      "none"
+    ],
     "alias": "tortoise",
     "aliases": [],
     "name": "Tortoise TTS",
@@ -280,12 +305,14 @@
     "noAuth": true,
     "serviceKinds": [
       "tts"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "vertex",
-    "category": "freeTier",
+    "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "vx",
     "aliases": [
       "vx"
@@ -297,12 +324,14 @@
       "llm",
       "imageToText",
       "video"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "poolside",
-    "category": "freeTier",
+    "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "ps",
     "aliases": [
       "ps"
@@ -310,14 +339,14 @@
     "name": "Poolside",
     "displayName": "poolside",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": [
-      "apikey"
-    ]
+    "serviceKinds": []
   },
   {
     "id": "api-airforce",
-    "category": "freeTier",
+    "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "af",
     "aliases": [
       "airforce"
@@ -325,14 +354,14 @@
     "name": "API.airforce",
     "displayName": "api-airforce",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": [
-      "apikey"
-    ]
+    "serviceKinds": []
   },
   {
     "id": "llm7",
-    "category": "freeTier",
+    "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "llm7",
     "aliases": [
       "llm-7"
@@ -340,14 +369,14 @@
     "name": "LLM7",
     "displayName": "llm7",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": [
-      "apikey"
-    ]
+    "serviceKinds": []
   },
   {
     "id": "agnes",
-    "category": "freeTier",
+    "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "agnes",
     "aliases": [
       "agnes-ai"
@@ -355,12 +384,14 @@
     "name": "Agnes AI",
     "displayName": "agnes",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "antigravity",
     "category": "oauth",
+    "authModes": [
+      "oauth"
+    ],
     "alias": "ag",
     "aliases": [],
     "name": "Antigravity",
@@ -370,12 +401,14 @@
       "llm",
       "image",
       "webSearch"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "antigravity-acp",
     "category": "acp",
+    "authModes": [
+      "acp"
+    ],
     "alias": "agp",
     "aliases": [],
     "name": "Antigravity (ACP)",
@@ -383,48 +416,54 @@
     "noAuth": false,
     "serviceKinds": [
       "llm"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "claude",
     "category": "oauth",
+    "authModes": [
+      "oauth"
+    ],
     "alias": "cc",
     "aliases": [],
     "name": "Claude Code",
     "displayName": "claude",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "cline",
     "category": "oauth",
+    "authModes": [
+      "oauth"
+    ],
     "alias": "cl",
     "aliases": [],
     "name": "Cline",
     "displayName": "cline",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "codebuddy-cn",
-    "category": "oauth",
+    "category": "apikey",
+    "authModes": [
+      "oauth",
+      "apikey"
+    ],
     "alias": "cbcn",
     "aliases": [],
     "name": "CodeBuddy CN",
     "displayName": "codebuddy-cn",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": [
-      "oauth",
-      "apikey"
-    ]
+    "serviceKinds": []
   },
   {
     "id": "codex",
     "category": "oauth",
+    "authModes": [
+      "oauth"
+    ],
     "alias": "cx",
     "aliases": [],
     "name": "OpenAI Codex",
@@ -433,23 +472,27 @@
     "serviceKinds": [
       "llm",
       "image"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "cursor",
     "category": "oauth",
+    "authModes": [
+      "oauth"
+    ],
     "alias": "cu",
     "aliases": [],
     "name": "Cursor IDE",
     "displayName": "cursor",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "github",
     "category": "oauth",
+    "authModes": [
+      "oauth"
+    ],
     "alias": "gh",
     "aliases": [],
     "name": "GitHub Copilot",
@@ -458,23 +501,28 @@
     "serviceKinds": [
       "llm",
       "embedding"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "gitlab",
     "category": "oauth",
+    "authModes": [
+      "oauth"
+    ],
     "alias": null,
     "aliases": [],
     "name": "GitLab Duo",
     "displayName": "gitlab",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "glm",
-    "category": "oauth",
+    "category": "apikey",
+    "authModes": [
+      "oauth",
+      "apikey"
+    ],
     "alias": "glm",
     "aliases": [],
     "name": "Zai GLM Coding",
@@ -483,15 +531,14 @@
     "serviceKinds": [
       "llm",
       "webSearch"
-    ],
-    "authModes": [
-      "oauth",
-      "apikey"
     ]
   },
   {
     "id": "grok-cli",
     "category": "oauth",
+    "authModes": [
+      "oauth"
+    ],
     "alias": "gcli",
     "aliases": [
       "grok-build",
@@ -500,36 +547,41 @@
     "name": "Grok CLI (Grok Build)",
     "displayName": "grok-cli",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": [
-      "oauth"
-    ]
+    "serviceKinds": []
   },
   {
     "id": "iflow",
     "category": "oauth",
+    "authModes": [
+      "oauth"
+    ],
     "alias": "if",
     "aliases": [],
     "name": "iFlow AI",
     "displayName": "iflow",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "kilocode",
     "category": "oauth",
+    "authModes": [
+      "oauth"
+    ],
     "alias": "kc",
     "aliases": [],
     "name": "Kilo Code",
     "displayName": "kilocode",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "kimi",
-    "category": "oauth",
+    "category": "apikey",
+    "authModes": [
+      "oauth",
+      "apikey"
+    ],
     "alias": "kimi",
     "aliases": [
       "kimi-coding",
@@ -541,40 +593,42 @@
     "serviceKinds": [
       "llm",
       "webSearch"
-    ],
-    "authModes": [
-      "oauth",
-      "apikey"
     ]
   },
   {
     "id": "qoder",
-    "category": "oauth",
+    "category": "apikey",
+    "authModes": [
+      "oauth",
+      "apikey"
+    ],
     "alias": "qd",
     "aliases": [],
     "name": "Qoder",
     "displayName": "qoder",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": [
-      "oauth",
-      "apikey"
-    ]
+    "serviceKinds": []
   },
   {
     "id": "qwen",
     "category": "oauth",
+    "authModes": [
+      "oauth"
+    ],
     "alias": "qw",
     "aliases": [],
     "name": "Qwen Code",
     "displayName": "qwen",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "xai",
-    "category": "oauth",
+    "category": "apikey",
+    "authModes": [
+      "oauth",
+      "apikey"
+    ],
     "alias": "xai",
     "aliases": [],
     "name": "xAI (Grok)",
@@ -586,54 +640,56 @@
       "webSearch",
       "image",
       "video"
-    ],
-    "authModes": [
-      "oauth",
-      "apikey"
     ]
   },
   {
     "id": "codebuddy-intl",
-    "category": "oauth",
+    "category": "apikey",
+    "authModes": [
+      "oauth",
+      "apikey"
+    ],
     "alias": "cbai",
     "aliases": [],
     "name": "CodeBuddy",
     "displayName": "codebuddy-intl",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": [
-      "oauth",
-      "apikey"
-    ]
+    "serviceKinds": []
   },
   {
     "id": "zed",
     "category": "oauth",
+    "authModes": [
+      "oauth"
+    ],
     "alias": "zd",
     "aliases": [],
     "name": "Zed",
     "displayName": "zed",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "qoder-cn",
-    "category": "oauth",
+    "category": "apikey",
+    "authModes": [
+      "oauth",
+      "apikey"
+    ],
     "alias": "qdcn",
     "aliases": [],
     "name": "Qoder CN",
     "displayName": "qoder-cn",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": [
-      "oauth",
-      "apikey"
-    ]
+    "serviceKinds": []
   },
   {
     "id": "muse",
-    "category": "oauth",
+    "category": "apikey",
+    "authModes": [
+      "oauth",
+      "apikey"
+    ],
     "alias": "muse",
     "aliases": [
       "muse-ai",
@@ -644,59 +700,66 @@
     "name": "Muse (Meta Model API)",
     "displayName": "muse",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": [
-      "oauth",
-      "apikey"
-    ]
+    "serviceKinds": []
   },
   {
     "id": "ai21",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "ai21",
     "aliases": [],
     "name": "AI21 Labs",
     "displayName": "ai21",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "alibaba",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "ali",
     "aliases": [],
     "name": "Alibaba DashScope",
     "displayName": "alibaba",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "alicode-intl",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "alicode-intl",
     "aliases": [],
     "name": "Alibaba Coding (Intl)",
     "displayName": "alicode-intl",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "alicode",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "alicode",
     "aliases": [],
     "name": "Alibaba Coding (CN)",
     "displayName": "alicode",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "anthropic",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "anthropic",
     "aliases": [],
     "name": "Anthropic",
@@ -705,12 +768,14 @@
     "serviceKinds": [
       "llm",
       "imageToText"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "assemblyai",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "aai",
     "aliases": [
       "aai"
@@ -720,12 +785,14 @@
     "noAuth": false,
     "serviceKinds": [
       "stt"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "aws-polly",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "polly",
     "aliases": [],
     "name": "AWS Polly",
@@ -733,34 +800,40 @@
     "noAuth": false,
     "serviceKinds": [
       "tts"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "azure",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "azure",
     "aliases": [],
     "name": "Azure OpenAI",
     "displayName": "azure",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "baseten",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "baseten",
     "aliases": [],
     "name": "Baseten",
     "displayName": "baseten",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "black-forest-labs",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "bfl",
     "aliases": [
       "bfl"
@@ -770,12 +843,14 @@
     "noAuth": false,
     "serviceKinds": [
       "image"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "blackbox",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "bb",
     "aliases": [
       "bb"
@@ -785,12 +860,14 @@
     "noAuth": false,
     "serviceKinds": [
       "llm"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "brave-search",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "brave",
     "aliases": [],
     "name": "Brave Search",
@@ -798,23 +875,27 @@
     "noAuth": false,
     "serviceKinds": [
       "webSearch"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "bytez",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "bytez",
     "aliases": [],
     "name": "Bytez",
     "displayName": "bytez",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "cartesia",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "cartesia",
     "aliases": [],
     "name": "Cartesia",
@@ -822,23 +903,27 @@
     "noAuth": false,
     "serviceKinds": [
       "tts"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "cerebras",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "cerebras",
     "aliases": [],
     "name": "Cerebras",
     "displayName": "cerebras",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "chutes",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "ch",
     "aliases": [
       "ch"
@@ -846,45 +931,53 @@
     "name": "Chutes AI",
     "displayName": "chutes",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "clinepass",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "clinepass",
     "aliases": [],
     "name": "ClinePass",
     "displayName": "clinepass",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "codestral",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "codestral",
     "aliases": [],
     "name": "Codestral",
     "displayName": "codestral",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "cohere",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "cohere",
     "aliases": [],
     "name": "Cohere",
     "displayName": "cohere",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "comfyui",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "comfyui",
     "aliases": [],
     "name": "ComfyUI",
@@ -892,12 +985,14 @@
     "noAuth": false,
     "serviceKinds": [
       "image"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "commandcode",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "cmc",
     "aliases": [
       "cmc"
@@ -905,23 +1000,27 @@
     "name": "Command Code",
     "displayName": "commandcode",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "databricks",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "databricks",
     "aliases": [],
     "name": "Databricks",
     "displayName": "databricks",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "deepgram",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "dg",
     "aliases": [
       "dg"
@@ -931,23 +1030,27 @@
     "noAuth": false,
     "serviceKinds": [
       "stt"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "deepinfra",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "deepinfra",
     "aliases": [],
     "name": "DeepInfra",
     "displayName": "deepinfra",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "deepseek",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "ds",
     "aliases": [
       "ds"
@@ -955,12 +1058,14 @@
     "name": "DeepSeek",
     "displayName": "deepseek",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "elevenlabs",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "el",
     "aliases": [],
     "name": "ElevenLabs",
@@ -968,12 +1073,14 @@
     "noAuth": false,
     "serviceKinds": [
       "tts"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "exa",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "exa",
     "aliases": [],
     "name": "Exa",
@@ -982,12 +1089,14 @@
     "serviceKinds": [
       "webSearch",
       "webFetch"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "fal-ai",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "fal",
     "aliases": [
       "fal"
@@ -997,12 +1106,14 @@
     "noAuth": false,
     "serviceKinds": [
       "image"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "featherless",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "fl",
     "aliases": [
       "fl"
@@ -1010,12 +1121,14 @@
     "name": "Featherless",
     "displayName": "featherless",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "firecrawl",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "firecrawl",
     "aliases": [],
     "name": "Firecrawl",
@@ -1023,12 +1136,14 @@
     "noAuth": false,
     "serviceKinds": [
       "webFetch"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "fireworks",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "fireworks",
     "aliases": [],
     "name": "Fireworks AI",
@@ -1037,56 +1152,66 @@
     "serviceKinds": [
       "llm",
       "embedding"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "friendliai",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "friendli",
     "aliases": [],
     "name": "FriendliAI",
     "displayName": "friendliai",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "galadriel",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "galadriel",
     "aliases": [],
     "name": "Galadriel",
     "displayName": "galadriel",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "gigachat",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "gigachat",
     "aliases": [],
     "name": "GigaChat (Sber)",
     "displayName": "gigachat",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "glm-cn",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "glm-cn",
     "aliases": [],
     "name": "GLM (China)",
     "displayName": "glm-cn",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "google-pse",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "gpse",
     "aliases": [],
     "name": "Google PSE",
@@ -1094,12 +1219,14 @@
     "noAuth": false,
     "serviceKinds": [
       "webSearch"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "groq",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "groq",
     "aliases": [],
     "name": "Groq",
@@ -1109,23 +1236,27 @@
       "llm",
       "imageToText",
       "stt"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "heroku",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "heroku",
     "aliases": [],
     "name": "Heroku AI",
     "displayName": "heroku",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "huggingface",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "hf",
     "aliases": [
       "hf"
@@ -1136,12 +1267,14 @@
     "serviceKinds": [
       "image",
       "stt"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "hyperbolic",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "hyp",
     "aliases": [
       "hyp"
@@ -1149,12 +1282,14 @@
     "name": "Hyperbolic",
     "displayName": "hyperbolic",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "inworld",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "inworld",
     "aliases": [],
     "name": "Inworld TTS",
@@ -1162,12 +1297,14 @@
     "noAuth": false,
     "serviceKinds": [
       "tts"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "jina-ai",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "jina",
     "aliases": [],
     "name": "Jina AI",
@@ -1175,12 +1312,14 @@
     "noAuth": false,
     "serviceKinds": [
       "embedding"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "jina-reader",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "jina-reader",
     "aliases": [],
     "name": "Jina Reader",
@@ -1188,12 +1327,14 @@
     "noAuth": false,
     "serviceKinds": [
       "webFetch"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "linkup",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "linkup",
     "aliases": [],
     "name": "Linkup",
@@ -1201,23 +1342,27 @@
     "noAuth": false,
     "serviceKinds": [
       "webSearch"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "llamagate",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "llamagate",
     "aliases": [],
     "name": "LlamaGate",
     "displayName": "llamagate",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "minimax-cn",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "minimax-cn",
     "aliases": [],
     "name": "Minimax (China)",
@@ -1226,12 +1371,14 @@
     "serviceKinds": [
       "llm",
       "tts"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "minimax",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "minimax",
     "aliases": [],
     "name": "Minimax Coding",
@@ -1243,12 +1390,14 @@
       "imageToText",
       "webSearch",
       "tts"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "mistral",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "mistral",
     "aliases": [],
     "name": "Mistral",
@@ -1258,23 +1407,27 @@
       "llm",
       "imageToText",
       "embedding"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "mmf",
-    "category": "apikey",
+    "category": "noauth",
+    "authModes": [
+      "none"
+    ],
     "alias": null,
     "aliases": [],
     "name": "MMF",
     "displayName": "mmf",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "nanobanana",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "nb",
     "aliases": [
       "nb"
@@ -1284,23 +1437,27 @@
     "noAuth": false,
     "serviceKinds": [
       "image"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "nanogpt",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "nanogpt",
     "aliases": [],
     "name": "NanoGPT",
     "displayName": "nanogpt",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "nebius",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "nebius",
     "aliases": [],
     "name": "Nebius AI",
@@ -1309,23 +1466,27 @@
     "serviceKinds": [
       "llm",
       "embedding"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "nscale",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "nscale",
     "aliases": [],
     "name": "nScale",
     "displayName": "nscale",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "ollama-local",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "ollama-local",
     "aliases": [],
     "name": "Ollama Local",
@@ -1333,12 +1494,14 @@
     "noAuth": false,
     "serviceKinds": [
       "llm"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "openai",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "openai",
     "aliases": [],
     "name": "OpenAI",
@@ -1352,12 +1515,14 @@
       "image",
       "imageToText",
       "webSearch"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "opencode-go",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "ocg",
     "aliases": [
       "ocg"
@@ -1365,12 +1530,14 @@
     "name": "OpenCode Go",
     "displayName": "opencode-go",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "opencode-zen",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "ocz",
     "aliases": [
       "opencode-zen"
@@ -1378,23 +1545,27 @@
     "name": "OpenCode Zen",
     "displayName": "opencode-zen",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "ovhcloud",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "ovh",
     "aliases": [],
     "name": "OVHcloud AI",
     "displayName": "ovhcloud",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "perplexity-agent",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "pa",
     "aliases": [
       "pplx-agent",
@@ -1406,12 +1577,14 @@
     "serviceKinds": [
       "llm",
       "webSearch"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "perplexity",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "pplx",
     "aliases": [
       "pplx"
@@ -1422,12 +1595,14 @@
     "serviceKinds": [
       "llm",
       "webSearch"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "playht",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "playht",
     "aliases": [],
     "name": "PlayHT",
@@ -1435,34 +1610,40 @@
     "noAuth": false,
     "serviceKinds": [
       "tts"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "predibase",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "predibase",
     "aliases": [],
     "name": "Predibase",
     "displayName": "predibase",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "publicai",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "publicai",
     "aliases": [],
     "name": "PublicAI",
     "displayName": "publicai",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "recraft",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "recraft",
     "aliases": [],
     "name": "Recraft",
@@ -1470,12 +1651,14 @@
     "noAuth": false,
     "serviceKinds": [
       "image"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "runwayml",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "runway",
     "aliases": [
       "runway"
@@ -1485,12 +1668,14 @@
     "noAuth": false,
     "serviceKinds": [
       "image"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "sambanova",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "samba",
     "aliases": [
       "sambanova-ai"
@@ -1498,14 +1683,14 @@
     "name": "SambaNova",
     "displayName": "sambanova",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": [
-      "apikey"
-    ]
+    "serviceKinds": []
   },
   {
     "id": "sdwebui",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "sdwebui",
     "aliases": [],
     "name": "SD WebUI",
@@ -1513,12 +1698,14 @@
     "noAuth": false,
     "serviceKinds": [
       "image"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "searchapi",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "searchapi",
     "aliases": [],
     "name": "SearchAPI",
@@ -1526,12 +1713,14 @@
     "noAuth": false,
     "serviceKinds": [
       "webSearch"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "serper",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "serper",
     "aliases": [],
     "name": "Serper",
@@ -1539,34 +1728,40 @@
     "noAuth": false,
     "serviceKinds": [
       "webSearch"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "siliconflow",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "siliconflow",
     "aliases": [],
     "name": "SiliconFlow",
     "displayName": "siliconflow",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "snowflake",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "snowflake",
     "aliases": [],
     "name": "Snowflake Cortex",
     "displayName": "snowflake",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "stability-ai",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "stability",
     "aliases": [
       "stability"
@@ -1576,12 +1771,14 @@
     "noAuth": false,
     "serviceKinds": [
       "image"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "tavily",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "tavily",
     "aliases": [],
     "name": "Tavily",
@@ -1590,12 +1787,14 @@
     "serviceKinds": [
       "webSearch",
       "webFetch"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "together",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "together",
     "aliases": [],
     "name": "Together AI",
@@ -1604,12 +1803,14 @@
     "serviceKinds": [
       "llm",
       "embedding"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "topaz",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "topaz",
     "aliases": [],
     "name": "Topaz",
@@ -1617,23 +1818,27 @@
     "noAuth": false,
     "serviceKinds": [
       "image"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "upstage",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "upstage",
     "aliases": [],
     "name": "Upstage",
     "displayName": "upstage",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "venice",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "venice",
     "aliases": [
       "vn"
@@ -1645,12 +1850,14 @@
       "llm",
       "embedding",
       "image"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "vercel-ai-gateway",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "vercel",
     "aliases": [
       "vercel"
@@ -1664,12 +1871,14 @@
       "image",
       "imageToText",
       "webSearch"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "vertex-partner",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "vxp",
     "aliases": [
       "vxp"
@@ -1677,12 +1886,14 @@
     "name": "Vertex Partner",
     "displayName": "vertex-partner",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "volcengine-ark",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "ark",
     "aliases": [
       "ark"
@@ -1690,23 +1901,27 @@
     "name": "Volcengine Ark",
     "displayName": "volcengine-ark",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "volcengine",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "volcengine",
     "aliases": [],
     "name": "Volcengine",
     "displayName": "volcengine",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "voyage-ai",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "voyage",
     "aliases": [],
     "name": "Voyage AI",
@@ -1714,23 +1929,27 @@
     "noAuth": false,
     "serviceKinds": [
       "embedding"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "wandb",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "wandb",
     "aliases": [],
     "name": "Weights & Biases Inference",
     "displayName": "wandb",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "xiaomi-mimo",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "mimo",
     "aliases": [
       "mimo"
@@ -1741,12 +1960,14 @@
     "serviceKinds": [
       "llm",
       "tts"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "xiaomi-tokenplan",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "xmtp",
     "aliases": [
       "xmtp"
@@ -1754,12 +1975,14 @@
     "name": "Xiaomi MiMo (Token Plan)",
     "displayName": "xiaomi-tokenplan",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "youcom",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "youcom",
     "aliases": [],
     "name": "You.com Search",
@@ -1767,23 +1990,27 @@
     "noAuth": false,
     "serviceKinds": [
       "webSearch"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "zcode",
-    "category": "apikey",
+    "category": "oauth",
+    "authModes": [
+      "oauth"
+    ],
     "alias": "zc",
     "aliases": [],
     "name": "ZCode",
     "displayName": "zcode",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "a6api",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "a6",
     "aliases": [],
     "name": "A6API",
@@ -1793,23 +2020,27 @@
       "llm",
       "embedding",
       "image"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "alims-intl",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "alims-intl",
     "aliases": [],
     "name": "Alibaba Model Studio (Intl)",
     "displayName": "alims-intl",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "zenmux",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "zenmux",
     "aliases": [],
     "name": "ZenMux",
@@ -1819,12 +2050,14 @@
       "llm",
       "embedding",
       "image"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "tokenrouter",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "tokenrouter",
     "aliases": [],
     "name": "TokenRouter",
@@ -1834,12 +2067,14 @@
       "llm",
       "embedding",
       "image"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "baidu",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "qianfan",
     "aliases": [
       "qianfan",
@@ -1849,14 +2084,14 @@
     "name": "Baidu Qianfan",
     "displayName": "baidu",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": [
-      "apikey"
-    ]
+    "serviceKinds": []
   },
   {
     "id": "bazaarlink",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "bzl",
     "aliases": [
       "bazaar-link"
@@ -1864,14 +2099,14 @@
     "name": "Bazaarlink",
     "displayName": "bazaarlink",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": [
-      "apikey"
-    ]
+    "serviceKinds": []
   },
   {
     "id": "bluesminds",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "bm",
     "aliases": [
       "blue-sminds"
@@ -1879,14 +2114,14 @@
     "name": "BluesMinds",
     "displayName": "bluesminds",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": [
-      "apikey"
-    ]
+    "serviceKinds": []
   },
   {
     "id": "kilo-gateway",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "kgw",
     "aliases": [
       "kilo-gateway",
@@ -1895,14 +2130,14 @@
     "name": "Kilo Gateway",
     "displayName": "kilo-gateway",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": [
-      "apikey"
-    ]
+    "serviceKinds": []
   },
   {
     "id": "morph",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "morph",
     "aliases": [
       "morphllm"
@@ -1910,14 +2145,14 @@
     "name": "Morph",
     "displayName": "morph",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": [
-      "apikey"
-    ]
+    "serviceKinds": []
   },
   {
     "id": "tencent",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "hunyuan",
     "aliases": [
       "hunyuan",
@@ -1926,14 +2161,14 @@
     "name": "Tencent Hunyuan",
     "displayName": "tencent",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": [
-      "apikey"
-    ]
+    "serviceKinds": []
   },
   {
     "id": "fish-audio",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "fish",
     "aliases": [],
     "name": "Fish Audio",
@@ -1941,23 +2176,27 @@
     "noAuth": false,
     "serviceKinds": [
       "tts"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "alitp-intl",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "alitp-intl",
     "aliases": [],
     "name": "Alibaba Token Plan",
     "displayName": "alitp-intl",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "xquik",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "xquik",
     "aliases": [],
     "name": "Xquik",
@@ -1965,12 +2204,14 @@
     "noAuth": false,
     "serviceKinds": [
       "webSearch"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "ollama-search",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "ollama-search",
     "aliases": [],
     "name": "Ollama Search",
@@ -1978,14 +2219,14 @@
     "noAuth": false,
     "serviceKinds": [
       "webSearch"
-    ],
-    "authModes": [
-      "apikey"
     ]
   },
   {
     "id": "selfhosted-embedding",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "selfhosted-embedding",
     "aliases": [],
     "name": "Self-hosted Embedding",
@@ -1993,12 +2234,14 @@
     "noAuth": false,
     "serviceKinds": [
       "embedding"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "selfhosted-stt",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "selfhosted-stt",
     "aliases": [],
     "name": "Self-hosted STT",
@@ -2006,12 +2249,14 @@
     "noAuth": false,
     "serviceKinds": [
       "stt"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "selfhosted-tts",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "selfhosted-tts",
     "aliases": [],
     "name": "Self-hosted TTS",
@@ -2019,12 +2264,14 @@
     "noAuth": false,
     "serviceKinds": [
       "tts"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "tokenharbor",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "tokenharbor",
     "aliases": [
       "th",
@@ -2036,12 +2283,14 @@
     "serviceKinds": [
       "llm",
       "image"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "meta",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "meta",
     "aliases": [
       "meta",
@@ -2054,14 +2303,14 @@
       "llm",
       "image",
       "stt"
-    ],
-    "authModes": [
-      "apikey"
     ]
   },
   {
     "id": "hive",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "hive",
     "aliases": [
       "hive-ai"
@@ -2069,12 +2318,14 @@
     "name": "Hive",
     "displayName": "hive",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "dahl",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "dahl",
     "aliases": [
       "dahl-inference"
@@ -2082,12 +2333,14 @@
     "name": "Dahl Inference",
     "displayName": "dahl",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "atria",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "atria",
     "aliases": [
       "atria-asi"
@@ -2095,12 +2348,14 @@
     "name": "Atria Dawn",
     "displayName": "atria",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "bai",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "bai",
     "aliases": [
       "b-ai"
@@ -2108,12 +2363,14 @@
     "name": "B.AI",
     "displayName": "bai",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "tinyfish",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "tinyfish",
     "aliases": [],
     "name": "TinyFish",
@@ -2122,12 +2379,14 @@
     "serviceKinds": [
       "webSearch",
       "webFetch"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "v1m",
     "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "v1m",
     "aliases": [
       "systemone",
@@ -2138,12 +2397,14 @@
     "noAuth": false,
     "serviceKinds": [
       "systemone"
-    ],
-    "authModes": []
+    ]
   },
   {
     "id": "grok-web",
-    "category": "webCookie",
+    "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "gw",
     "aliases": [
       "gw"
@@ -2151,12 +2412,14 @@
     "name": "Grok Web (Subscription)",
     "displayName": "grok-web",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "perplexity-web",
-    "category": "webCookie",
+    "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "pw",
     "aliases": [
       "pw"
@@ -2164,12 +2427,14 @@
     "name": "Perplexity Web (Pro/Max)",
     "displayName": "perplexity-web",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "muse-spark-web",
-    "category": "webCookie",
+    "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "muse",
     "aliases": [
       "muse"
@@ -2177,12 +2442,14 @@
     "name": "Muse Spark Web (Meta AI)",
     "displayName": "muse-spark-web",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "zai-web",
-    "category": "webCookie",
+    "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "zai-web",
     "aliases": [
       "zai-web"
@@ -2190,12 +2457,14 @@
     "name": "Z.ai Web (Guest)",
     "displayName": "zai-web",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "kimi-web",
-    "category": "webCookie",
+    "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "kimi-web",
     "aliases": [
       "kimi-web"
@@ -2203,12 +2472,14 @@
     "name": "Kimi Web (Subscription)",
     "displayName": "kimi-web",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "deepseek-web",
-    "category": "webCookie",
+    "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "deepseek-web",
     "aliases": [
       "ds-web"
@@ -2216,12 +2487,14 @@
     "name": "DeepSeek Web (Subscription)",
     "displayName": "deepseek-web",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   },
   {
     "id": "claude-web",
-    "category": "webCookie",
+    "category": "apikey",
+    "authModes": [
+      "apikey"
+    ],
     "alias": "claude-web",
     "aliases": [
       "cw"
@@ -2229,7 +2502,6 @@
     "name": "Claude Web (Subscription)",
     "displayName": "claude-web",
     "noAuth": false,
-    "serviceKinds": [],
-    "authModes": []
+    "serviceKinds": []
   }
 ]

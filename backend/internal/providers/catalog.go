@@ -67,14 +67,25 @@ func AliasMap() map[string]string {
 	}
 	return result
 }
+
+// AcceptsAPIKey: o provider aceita conexão por API key. Dual (glm, kimi…)
+// aceita; OAuth puro (codex, claude…) não. Lê AuthModes — a fonte de verdade
+// — e tolera category legada.
 func (entry Entry) AcceptsAPIKey() bool {
-	if entry.Category == "apikey" || entry.Category == "freeTier" || entry.Category == "webCookie" {
-		return true
-	}
 	for _, mode := range entry.AuthModes {
 		if mode == "apikey" {
 			return true
 		}
 	}
-	return false
+	return entry.Category == "apikey" || entry.Category == "freeTier" || entry.Category == "webCookie"
+}
+
+// AcceptsOAuth: o provider tem fluxo de login (OAuth ou ACP).
+func (entry Entry) AcceptsOAuth() bool {
+	for _, mode := range entry.AuthModes {
+		if mode == "oauth" || mode == "acp" {
+			return true
+		}
+	}
+	return entry.Category == "oauth"
 }

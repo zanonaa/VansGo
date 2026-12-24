@@ -10,8 +10,32 @@ import (
 )
 
 // Ordem derivada de REGISTRY.features.usage; não expõe tokens ao dashboard.
-var usageProviderOrder = []string{"antigravity", "antigravity-acp", "claude", "codebuddy-cn", "codex", "deepseek", "gemini-cli", "github", "glm-cn", "glm", "grok-cli", "kimi", "kiro", "minimax-cn", "minimax", "ollama", "opencode-go", "opencode-zen", "qoder", "vercel-ai-gateway", "codebuddy-intl", "freebuff", "zed", "qoder-cn"}
-var usageAPIKeyProviders = map[string]bool{"codebuddy-cn": true, "deepseek": true, "glm-cn": true, "glm": true, "kimi": true, "kiro": true, "minimax-cn": true, "minimax": true, "ollama": true, "opencode-go": true, "opencode-zen": true, "qoder": true, "vercel-ai-gateway": true, "codebuddy-intl": true, "qoder-cn": true}
+// usageProviderOrder é a ORDEM preferencial do quota tracker (providers que
+// têm executor de quota no providerUsage vêm primeiro). Não é mais uma lista
+// de elegibilidade: toda conexão ativa entra no tracker, seja qual for o
+// provider — a regra "tem quota?" é do executor (switch do providerUsage),
+// não do nome estar aqui. Antes as duas listas divergiam e um provider novo
+// com quota implementada simplesmente não aparecia (caso do antigravity-acp).
+var usageProviderOrder = []string{"antigravity", "antigravity-acp", "claude", "codebuddy-cn", "codex", "deepseek", "gemini-cli", "github", "glm-cn", "glm", "grok-cli", "kimi", "kiro", "minimax-cn", "minimax", "ollama", "opencode-go", "opencode-zen", "qoder", "vercel-ai-gateway", "codebuddy-intl", "freebuff", "zed", "qoder-cn", "iflow", "qwen"}
+
+// usageAPIKeyProviders: providers cuja conexão é API key E que têm executor
+// de quota. Conexões API key de outros providers não entram no tracker (não
+// há o que mostrar); conexões oauth/acp entram sempre.
+var usageAPIKeyProviders = map[string]bool{"codebuddy-cn": true, "deepseek": true, "glm-cn": true, "glm": true, "kimi": true, "kiro": true, "minimax-cn": true, "minimax": true, "ollama": true, "opencode-go": true, "opencode-zen": true, "qoder": true, "vercel-ai-gateway": true, "codebuddy-intl": true, "qoder-cn": true, "iflow": true, "qwen": true}
+
+// trackerEligible decide se uma conexão aparece no quota tracker. Regra:
+// toda conexão oauth/acp (login de conta é o que o tracker mostra), mais as
+// API key de providers com executor de quota.
+func trackerEligible(connection map[string]any) bool {
+	switch ttsString(connection["authType"]) {
+	case "oauth", "acp":
+		return true
+	case "apikey", "api_key":
+		return usageAPIKeyProviders[ttsString(connection["provider"])]
+	}
+	return false
+}
+
 var clientSafeFields = strings.Fields("id provider authType name email displayName priority globalPriority isActive defaultModel testStatus lastError lastErrorAt errorCode expiresAt lastUsedAt consecutiveUseCount createdAt updatedAt")
 var clientSafePSD = strings.Fields("baseUrl azureEndpoint deployment apiVersion accountId region projectId resourceUrl proxyPoolId connectionProxyEnabled connectionProxyUrl connectionNoProxy githubLogin githubName githubEmail githubUserId username firstName lastName authMethod authKind profileArn")
 var clientTokenName = regexp.MustCompile(`[a-zA-Z0-9_-]{32,}`)
@@ -29,7 +53,9 @@ func providerUsageIndex(provider string) int {
 			return i
 		}
 	}
-	return -1
+	// Provider fora da ordem preferencial: vai depois dos conhecidos, entre
+	// si em ordem alfabética (o sort desempata por nome).
+	return len(usageProviderOrder)
 }
 func clientPositiveInt(value string, fallback int) int {
 	number, err := strconv.Atoi(clientInteger.FindString(strings.TrimSpace(value)))
@@ -126,7 +152,7 @@ func (p *ProviderClient) Get(w http.ResponseWriter, r *http.Request) {
 	filtered := []map[string]any{}
 	for _, connection := range connections {
 		id := ttsString(connection["provider"])
-		if providerUsageIndex(id) < 0 || connection["authType"] != "oauth" && !usageAPIKeyProviders[id] {
+		if !trackerEligible(connection) {
 			continue
 		}
 		eligible++

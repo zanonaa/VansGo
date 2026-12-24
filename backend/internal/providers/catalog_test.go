@@ -45,3 +45,57 @@ func TestNormalize(t *testing.T) {
 		}
 	}
 }
+
+// Categoria = authType: category é derivado de authModes e as decisões de auth
+// leem AuthModes. Codex/claude são OAuth puro (não aceitam API key); glm/kimi
+// são dual (aceitam ambos); antigravity-acp é ACP; no-auth não aceita nada.
+func TestCategoryDerivesFromAuthModes(t *testing.T) {
+	byID := map[string]Entry{}
+	for _, e := range Catalog() {
+		byID[e.ID] = e
+	}
+	for id, e := range byID {
+		modes := map[string]bool{}
+		for _, m := range e.AuthModes {
+			modes[m] = true
+		}
+		var derived string
+		switch {
+		case len(modes) == 1 && modes["acp"]:
+			derived = "acp"
+		case len(modes) == 1 && modes["none"]:
+			derived = "noauth"
+		case len(modes) == 1 && modes["oauth"]:
+			derived = "oauth"
+		default:
+			derived = "apikey"
+		}
+		if e.Category != derived {
+			t.Errorf("%s: category %q != derivado %q (authModes %v)", id, e.Category, derived, e.AuthModes)
+		}
+		if e.AcceptsAPIKey() != modes["apikey"] {
+			t.Errorf("%s: AcceptsAPIKey=%v mas authModes=%v", id, e.AcceptsAPIKey(), e.AuthModes)
+		}
+		if e.AcceptsOAuth() != (modes["oauth"] || modes["acp"]) {
+			t.Errorf("%s: AcceptsOAuth=%v mas authModes=%v", id, e.AcceptsOAuth(), e.AuthModes)
+		}
+	}
+	for _, id := range []string{"codex", "claude", "grok-cli"} {
+		if byID[id].AcceptsAPIKey() || !byID[id].AcceptsOAuth() {
+			t.Errorf("%s deveria ser OAuth puro: %+v", id, byID[id].AuthModes)
+		}
+	}
+	for _, id := range []string{"glm", "kimi", "xai"} {
+		if !byID[id].AcceptsAPIKey() || !byID[id].AcceptsOAuth() {
+			t.Errorf("%s deveria ser dual: %+v", id, byID[id].AuthModes)
+		}
+	}
+	if byID["antigravity-acp"].Category != "acp" || !byID["antigravity-acp"].AcceptsOAuth() || byID["antigravity-acp"].AcceptsAPIKey() {
+		t.Errorf("antigravity-acp: %+v", byID["antigravity-acp"].AuthModes)
+	}
+	for _, id := range []string{"opencode", "edge-tts", "searxng"} {
+		if byID[id].AcceptsAPIKey() || byID[id].AcceptsOAuth() {
+			t.Errorf("%s (no-auth) não deveria aceitar nada: %+v", id, byID[id].AuthModes)
+		}
+	}
+}

@@ -14,7 +14,7 @@ export default {
       signupUrl: "https://chat.z.ai",
     },
   },
-  category: "apikey",
+  category: "oauth",
   hasOAuth: true,
   oauth: {
     clientId: "client_P8X5CMWmlaRO9gyO-KSqtg",

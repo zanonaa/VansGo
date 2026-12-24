@@ -15,8 +15,8 @@ func providerAuthGroup(connection map[string]any) string {
 	fallback := "apikey"
 	for _, entry := range providers.Catalog() {
 		if entry.ID == provider {
-			free = entry.Category == "free"
-			if entry.Category == "oauth" {
+			free = entry.Category == "noauth"
+			if !entry.AcceptsAPIKey() && entry.AcceptsOAuth() {
 				fallback = "oauth"
 			}
 			break

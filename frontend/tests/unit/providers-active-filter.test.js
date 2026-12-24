@@ -42,8 +42,10 @@ describe("ProvidersPage — Active/All display filter", () => {
 
   it("applies the filter to every provider list on the page", () => {
     const filters = src.match(/displayFilter === "all" \|\| isActiveProvider\(/g) || [];
-    // acp, oauth, free, freeTier, apikey, webCookie, openai-compatible, anthropic-compatible
-    expect(filters.length).toBe(8);
+    // Categoria = authType: as 4 seções (acp, oauth, apikey, free) passam pelo
+    // mesmo helper `visible()` — UM filter no código, aplicado a todas — mais
+    // webCookie (legado até a limpeza), openai-compatible e anthropic-compatible.
+    expect(filters.length).toBe(4);
   });
 
   it("does not persist the choice (fresh default on every load)", () => {
