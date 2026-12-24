@@ -62,6 +62,28 @@ COPY docker/token-savers/package.json docker/token-savers/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund \
     && node --input-type=module -e "import('./node_modules/pxpipe-proxy/dist/core/library.js').then(m => { if (typeof m.transformAnthropicMessages !== 'function') process.exit(1) })"
 
+# Antigravity CLI (`agy`), pinned per-arch from the official release manifest
+# (same artifacts the install.sh fetches; checksums are the manifest's sha512).
+# The provider antigravity-acp spawns `agy acp` per request (ACP over stdio).
+# Credentials live in $DATA_DIR/antigravity-cli (the DATA_DIR volume; the Go
+# client passes --gemini-dir $DATA_DIR, which keeps the token off the
+# container's ephemeral HOME). ~360MB on disk, glibc, no extra runtime deps.
+# Binary name inside the tar is "antigravity"; installed as /usr/local/bin/agy.
+FROM --platform=$BUILDPLATFORM alpine:3.24@sha256:be2656061b536c1883c4034790e21d0a09c5aaaf51968b89368a3c0371ea2c9a AS agy-builder
+ARG TARGETARCH
+RUN apk add --no-cache curl
+WORKDIR /out
+RUN case "$TARGETARCH" in \
+      amd64) url=https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/linux-x64/cli_linux_x64.tar.gz;  hash=ec5844c3130cd78b9ccdb10ec9bf6f6ec960933b4cc3efe7c23c6a80b4635591d2a4b3cc9d8e25c5afe0b60adddca3452cbea67112bade42f09240ad5e1d3272 ;; \
+      arm64) url=https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/linux-arm/cli_linux_arm64.tar.gz; hash=4ccca64dd7eb8aafcc0513350f4d7f3b46c71c2a71751eca329a0c492b4c59fe627d9e741786dcba0fb02c70143747392eb1380573ce0629690868afee409265 ;; \
+      *) echo "unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; esac \
+    && curl -fsSL "$url" -o /tmp/agy.tar.gz \
+    && echo "$hash  /tmp/agy.tar.gz" | sha512sum -c - \
+    && tar -xzf /tmp/agy.tar.gz \
+    && test -f /out/antigravity \
+    && mv /out/antigravity /out/agy \
+    && chmod 755 /out/agy
+
 # Step 3: runner alpine puro: binário Go + dist. A migração do volume legado
 # roda dentro do binário no boot (backend/internal/database/legacy_migration.go).
 FROM node:26-trixie-slim@sha256:e4db4c914bf8ad241bd24804fc25d272d89bad97e68cdc8a1414862790a02c39 AS runner
@@ -94,6 +116,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends gosu ca-certifi
 # onnxruntime/numpy NÃO podem sair: exigidos pelo boot-check do upstream.
 COPY --from=rtk-builder /out/rtk /usr/local/bin/rtk
 COPY --from=rtk-builder /out/LICENSE /usr/share/licenses/rtk/LICENSE
+# Antigravity CLI (provider antigravity-acp). Sanity-check na build: o
+# binário precisa executar no runner (glibc) e responder à versão.
+COPY --from=agy-builder /out/agy /usr/local/bin/agy
+RUN agy --version
 COPY --from=token-savers /opt/token-savers /opt/token-savers
 COPY docker/headroom/requirements.txt /opt/headroom/requirements.txt
 RUN python3 -m venv /opt/headroom-venv \

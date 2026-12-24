@@ -374,6 +374,19 @@
     "authModes": []
   },
   {
+    "id": "antigravity-acp",
+    "category": "oauth",
+    "alias": "agp",
+    "aliases": [],
+    "name": "Antigravity (ACP)",
+    "displayName": "antigravity-acp",
+    "noAuth": false,
+    "serviceKinds": [
+      "llm"
+    ],
+    "authModes": []
+  },
+  {
     "id": "claude",
     "category": "oauth",
     "alias": "cc",

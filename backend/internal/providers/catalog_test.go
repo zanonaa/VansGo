@@ -4,7 +4,8 @@ import "testing"
 
 func TestCatalog(t *testing.T) {
 	entries := Catalog()
-	if len(entries) != 164 {
+	// 165 = catálogo original (164) + antigravity-acp (ACP oficial do agy).
+	if len(entries) != 165 {
 		t.Fatalf("snapshot count: %d", len(entries))
 	}
 	seen := map[string]bool{}

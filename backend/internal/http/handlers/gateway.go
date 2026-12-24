@@ -242,6 +242,14 @@ func (g *Gateway) OpenAIChat(w http.ResponseWriter, r *http.Request) {
 		g.Send.SendAntigravity(w, r, provider, model, body, source, stream)
 		return
 	}
+	// Antigravity via ACP oficial do CLI (`agy acp`): cada request é um turn
+	// ACP (sessão nova, modelo do catálogo do agy, permissões negadas). O
+	// refresh do token fica com o cliente do Google — é o caminho que a
+	// política de uso deles aceita, ao contrário do HTTP direto acima.
+	if format == "antigravity-acp" {
+		g.Send.SendAntigravityACP(w, r, provider, model, body, source, stream)
+		return
+	}
 	// Vertex AI: mesmo corpo Gemini, mas URL/auth por projeto ou API key.
 	if format == "vertex" {
 		g.Send.SendVertex(w, r, provider, model, body, source, stream)

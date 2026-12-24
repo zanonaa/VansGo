@@ -361,6 +361,14 @@ func NewWithSPA(ready handlers.Readiness, authentication *auth.HTTP, nodes *hand
 			r.Options("/api/oauth/codex/import-token", options("OPTIONS, POST"))
 			r.Post("/api/oauth/gitlab/pat", oauthAPI.GitlabPAT)
 			r.Options("/api/oauth/gitlab/pat", options("OPTIONS, POST"))
+			// Antigravity via ACP: o login é no terminal do host (agy acp
+			// --login); a dashboard só verifica e registra a conexão.
+			r.Get("/api/oauth/antigravity-acp/status", oauthAPI.AntigravityACPStatus)
+			r.Head("/api/oauth/antigravity-acp/status", withoutBody(oauthAPI.AntigravityACPStatus))
+			r.Post("/api/oauth/antigravity-acp/status", oauthAPI.AntigravityACPStatus)
+			r.Options("/api/oauth/antigravity-acp/status", options("GET, HEAD, OPTIONS, POST"))
+			r.Post("/api/oauth/antigravity-acp/connect", oauthAPI.AntigravityACPConnect)
+			r.Options("/api/oauth/antigravity-acp/connect", options("OPTIONS, POST"))
 			r.Get("/api/oauth/{provider}/{action}", oauthAPI.Route)
 			r.Post("/api/oauth/{provider}/{action}", oauthAPI.Route)
 			r.Options("/api/oauth/{provider}/{action}", options("GET, HEAD, OPTIONS, POST"))

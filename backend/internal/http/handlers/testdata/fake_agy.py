@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Fake `agy acp` para testes: fala JSON-RPC pelo stdin/stdout como o agy real.
+
+Comportamento controlado pela env FAKE_ACP_MODE:
+  - "ok" (padrão): initialize, session/new com catálogo, set_model, prompt com
+    chunks + usage, session/close. Registra cada método em FAKE_ACP_LOG.
+  - "auth": session/new devolve -32000 (Authentication required).
+  - "permission": durante o prompt pede permissão (session/request_permission)
+    antes de emitir os chunks; registra a resposta do cliente no log.
+"""
+import json, os, sys, threading, time
+
+MODE = os.environ.get("FAKE_ACP_MODE", "ok")
+LOG = os.environ.get("FAKE_ACP_LOG", "")
+state = {"prompt_started": False}
+
+
+def log(entry):
+    if LOG:
+        with open(LOG, "a") as handle:
+            handle.write(json.dumps(entry) + "\n")
+
+
+def send(payload):
+    sys.stdout.write(json.dumps(payload) + "\n")
+    sys.stdout.flush()
+
+
+def notify(method, params):
+    send({"jsonrpc": "2.0", "method": method, "params": params})
+
+
+def emit_turn(session_id):
+    if MODE == "permission":
+        # Pede permissão como o agy faz; o cliente deve negar.
+        send({"jsonrpc": "2.0", "id": 9001, "method": "session/request_permission", "params": {
+            "sessionId": session_id,
+            "toolCall": {"toolCallId": "tc1", "title": "Run shell", "kind": "execute"},
+            "options": [
+                {"optionId": "allow", "name": "Allow", "kind": "allow_once"},
+                {"optionId": "reject", "name": "Reject", "kind": "reject_once"},
+            ],
+        }})
+    for text in ["Olá", ", ", "mundo!"]:
+        notify("session/update", {"sessionId": session_id, "update": {
+            "sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": text}}})
+        time.sleep(0.02)
+    notify("session/update", {"sessionId": session_id, "update": {
+        "sessionUpdate": "usage_update", "used": 11535, "size": 1048576}})
+
+
+def handle(msg):
+    method = msg.get("method")
+    rid = msg.get("id")
+    params = msg.get("params", {})
+    log({"method": method, "id": rid, "params": params})
+    if method == "initialize":
+        send({"jsonrpc": "2.0", "id": rid, "result": {
+            "protocolVersion": 1,
+            "agentCapabilities": {"loadSession": True, "sessionCapabilities": {"close": {}}},
+            "agentInfo": {"name": "Fake Antigravity ACP Server", "version": "0.0.1"},
+            "authMethods": [{"id": "oauth-personal", "name": "Continue with Google"}]}})
+    elif method == "session/new":
+        if MODE == "auth":
+            send({"jsonrpc": "2.0", "id": rid, "error": {"code": -32000, "message": "Authentication required"}})
+            return
+        send({"jsonrpc": "2.0", "id": rid, "result": {
+            "sessionId": "fake-session-1",
+            "models": {"availableModels": [
+                {"modelId": "gemini-helium-low", "displayName": "Gemini Helium (Low)"},
+                {"modelId": "claude-sonnet-5-5-high", "displayName": "Claude Sonnet 5.5 (High)"},
+            ], "currentModelId": "gemini-helium-low"},
+            "modes": {"availableModes": [{"id": "default", "name": "Default"}], "currentModeId": "default"},
+            "_meta": {"antigravity": {"tier": {"name": "Google AI Pro", "id": "g1-pro-tier"}}}}})
+    elif method == "session/set_model":
+        if params.get("modelId") == "unknown-model":
+            send({"jsonrpc": "2.0", "id": rid, "error": {"code": -32602, "message": "Unknown model ID: unknown-model"}})
+            return
+        send({"jsonrpc": "2.0", "id": rid, "result": {}})
+    elif method == "session/set_mode":
+        send({"jsonrpc": "2.0", "id": rid, "result": {}})
+    elif method == "session/prompt":
+        state["prompt_started"] = True
+        emit_turn(params["sessionId"])
+        send({"jsonrpc": "2.0", "id": rid, "result": {"stopReason": "end_turn", "usage": {
+            "inputTokens": 11509, "outputTokens": 26, "cachedReadTokens": 0,
+            "cachedWriteTokens": 0, "thoughtTokens": 24, "totalTokens": 11535}}})
+    elif method == "session/close":
+        send({"jsonrpc": "2.0", "id": rid, "result": {}})
+    elif rid is not None:
+        # Resposta do cliente a um request do servidor (ex.: permissão).
+        log({"client_response": msg})
+    elif method is None and rid is not None:
+        log({"client_response": msg})
+
+
+def main():
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            msg = json.loads(line)
+        except Exception:
+            continue
+        if "method" in msg:
+            threading.Thread(target=handle, args=(msg,), daemon=True).start()
+        else:
+            log({"client_response": msg})
+
+
+if __name__ == "__main__":
+    main()

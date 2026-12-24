@@ -152,6 +152,19 @@ func (g *Gateway) catalogModels(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	// Antigravity via ACP: catálogo do próprio agy (session/new), cache 5 min.
+	// Mesmo contrato do bloco acima: falha (sem login, sem binário) só omite
+	// os models agp desta passagem.
+	if enabled["agp"] && gatewayPermission(key, "allowedProviders", "agp") && gatewayPermission(key, "allowedKinds", "llm") {
+		if agpActiveConnection(r, g) != nil {
+			if entry, err := agpAvailableModels(r.Context()); err == nil {
+				data = append(data, entry.models...)
+				for _, model := range entry.models {
+					seen[ttsString(model["id"])] = true
+				}
+			}
+		}
+	}
 	// Combos primeiro, como na origem (src/sse/services/allowedModels.js): são
 	// modelos virtuais que o cliente OpenAI-compatible precisa enxergar para
 	// selecioná-los. Sem isso o /v1/models só listava o catálogo dos providers.
