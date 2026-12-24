@@ -25,7 +25,8 @@ export default {
     },
   },
   category: "acp",
-  authType: "oauth",
+  authType: "acp",
+  authModes: ["acp"],
   hasOAuth: true,
   // The dashboard renders a dedicated modal instead of OAuthModal.
   authModal: "antigravity-acp",

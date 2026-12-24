@@ -43,8 +43,40 @@ const byCategory = (cat) => Object.fromEntries(
   REGISTRY.filter(r => r.category === cat).map(r => [r.id, buildProviderEntry(r)])
 );
 
-export const FREE_PROVIDERS = byCategory("free");
-export const FREE_TIER_PROVIDERS = byCategory("freeTier");
+// Categoria = authType. Um provider pertence a cada authMode que aceita:
+// glm/kimi/xai (dual) aparecem em API Key E OAuth; codex/claude só em OAuth;
+// antigravity-acp só em ACP; opencode/edge-tts (noAuth) só em No Auth.
+// `category` do registry deixou de ser lido aqui — era incoerente em 29
+// providers (glm "oauth" mas usado como API key, freeTier que é API key…).
+const byAuthMode = (mode) => Object.fromEntries(
+  REGISTRY.filter((r) => authModesOf(r).includes(mode)).map((r) => [r.id, buildProviderEntry(r)])
+);
+
+// authModesOf deriva os modos aceitos por um provider do registry. Mesma
+// regra do backend (providers.Entry.AuthModes): authModes explícito vence;
+// senão noAuth → none; senão category oauth/hasOAuth → oauth; senão apikey.
+export function authModesOf(r) {
+  if (Array.isArray(r.authModes) && r.authModes.length > 0) return r.authModes;
+  if (r.noAuth) return ["none"];
+  if (r.authType === "acp") return ["acp"];
+  if (r.hasOAuth || r.authType === "oauth" || r.category === "oauth") return ["oauth"];
+  return ["apikey"];
+}
+
+export const APIKEY_PROVIDERS = byAuthMode("apikey");
+export const OAUTH_PROVIDERS = byAuthMode("oauth");
+export const ACP_PROVIDERS = byAuthMode("acp");
+export const NOAUTH_PROVIDERS = byAuthMode("none");
+
+// Legado (saem na Fase 4): nomes antigos ainda importados em ~15 arquivos.
+// FREE = no-auth; FREE_TIER = API key (eram "free de chave", incoerente);
+// WEB_COOKIE = providers webCookie que sobram (removidos na Fase 2).
+// Free = noAuth (opencode, edge-tts, searxng…): sem chave, sem login.
+export const FREE_PROVIDERS = NOAUTH_PROVIDERS;
+export const FREE_TIER_PROVIDERS = Object.fromEntries(
+  REGISTRY.filter((r) => r.category === "freeTier" && authModesOf(r).includes("apikey")).map((r) => [r.id, buildProviderEntry(r)])
+);
+export const WEB_COOKIE_PROVIDERS = byCategory("webCookie");
 
 // Thinking config definitions
 // options: list of selectable modes ("auto" = no override from server)
@@ -63,16 +95,8 @@ export const THINKING_CONFIG = {
   }
 };
 
-export const OAUTH_PROVIDERS = byCategory("oauth");
-export const APIKEY_PROVIDERS = byCategory("apikey");
 
-// ACP Client Providers: the gateway spawns an official CLI (bundled in the
-// image) and speaks the Agent Client Protocol over stdio instead of HTTP.
-// Login is the CLI's own flow (link + pasted code), relayed by the dashboard.
-export const ACP_PROVIDERS = byCategory("acp");
 
-// Web Cookie Providers (use browser session cookie instead of API key)
-export const WEB_COOKIE_PROVIDERS = byCategory("webCookie");
 
 // Media provider kinds — each kind maps to a route and endpoint config
 export const MEDIA_PROVIDER_KINDS = [

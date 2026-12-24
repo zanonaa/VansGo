@@ -68,7 +68,7 @@ func (h Providers) Create(w http.ResponseWriter, r *http.Request) {
 		reject(400, "Invalid provider")
 		return
 	}
-	cookie := entry != nil && entry.Category == "webCookie"
+	cookie := entry != nil && entry.Category == "webCookie" // legado; webCookie sai na limpeza de providers
 	if !nodeTruthy(body["apiKey"]) && id != "ollama-local" {
 		label := "API Key"
 		if cookie {

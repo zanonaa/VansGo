@@ -55,7 +55,7 @@ func (h Providers) Bulk(w http.ResponseWriter, r *http.Request) {
 		id := item["provider"].(string)
 		valid := false
 		for _, entry := range providers.Catalog() {
-			if entry.ID == id && (entry.Category == "apikey" || entry.Category == "freeTier" || entry.Category == "webCookie") {
+			if entry.ID == id && entry.AcceptsAPIKey() {
 				valid = true
 				break
 			}
