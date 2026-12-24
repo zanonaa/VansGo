@@ -88,8 +88,8 @@ def handle(msg):
         send({"jsonrpc": "2.0", "id": rid, "result": {
             "sessionId": "fake-session-1",
             "models": {"availableModels": [
-                {"modelId": "gemini-helium-low", "displayName": "Gemini Helium (Low)"},
-                {"modelId": "claude-sonnet-5-5-high", "displayName": "Claude Sonnet 5.5 (High)"},
+                {"modelId": "gemini-helium-low", "name": "Gemini Helium (Low)"},
+                {"modelId": "claude-sonnet-5-5-high", "name": "Claude Sonnet 5.5 (High)"},
             ], "currentModelId": "gemini-helium-low"},
             "modes": {"availableModes": [{"id": "default", "name": "Default"}], "currentModeId": "default"},
             "_meta": {"antigravity": {"tier": {"name": "Google AI Pro", "id": "g1-pro-tier"}}}}})

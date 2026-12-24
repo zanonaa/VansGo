@@ -484,8 +484,11 @@ func (p *acpProcess) newSession(ctx context.Context, cwd string) (*acpSessionInf
 	var result struct {
 		SessionID string `json:"sessionId"`
 		Models    struct {
+			// O agy real emite {modelId, name}; displayName é aceito por
+			// compatibilidade com variações do servidor.
 			AvailableModels []struct {
 				ModelID     string `json:"modelId"`
+				Name        string `json:"name"`
 				DisplayName string `json:"displayName"`
 			} `json:"availableModels"`
 			CurrentModelID string `json:"currentModelId"`
@@ -497,7 +500,7 @@ func (p *acpProcess) newSession(ctx context.Context, cwd string) (*acpSessionInf
 	info := &acpSessionInfo{SessionID: result.SessionID, CurrentModel: result.Models.CurrentModelID}
 	for _, m := range result.Models.AvailableModels {
 		info.ModelIDs = append(info.ModelIDs, m.ModelID)
-		info.Models = append(info.Models, acpModelEntry{ID: m.ModelID, Name: m.DisplayName, Current: m.ModelID == info.CurrentModel})
+		info.Models = append(info.Models, acpModelEntry{ID: m.ModelID, Name: firstNonEmptyString(m.Name, m.DisplayName), Current: m.ModelID == info.CurrentModel})
 	}
 	return info, nil
 }
