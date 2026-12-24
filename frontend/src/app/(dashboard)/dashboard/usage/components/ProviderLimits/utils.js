@@ -590,13 +590,16 @@ export function parseQuotaData(provider, data) {
         break;
 
       default:
-        // Generic fallback for unknown providers. Keep remainingPercentage
-        // (backend-computed) so getRemainingPercentage doesn't misread an
-        // absolute `remaining` as a 0-100 value.
+        // Generic fallback. Keep remainingPercentage (backend-computed) so
+        // getRemainingPercentage doesn't misread an absolute `remaining` as a
+        // 0-100 value. `modelKey`/`displayName` are forwarded when present so
+        // family-window quotas ("<family>_<session|weekly>", e.g. antigravity-acp)
+        // are grouped by splitAntigravityFamilyQuotas without a case per name.
         if (data.quotas) {
           Object.entries(data.quotas).forEach(([name, quota]) => {
             normalizedQuotas.push({
-              name,
+              name: quota.displayName || name,
+              modelKey: name,
               used: quota.used || 0,
               total: quota.total || 0,
               resetAt: quota.resetAt || null,

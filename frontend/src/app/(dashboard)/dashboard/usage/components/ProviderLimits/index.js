@@ -717,16 +717,15 @@ export default function ProviderLimits() {
     [connections, quotaData, expiringFirst, providerFilter, quotaSortMode],
   );
 
-  // agy-style family groups (Gemini / Claude & GPT / …) for every antigravity
-  // connection with quota data, keyed by connection id.
-  const antigravitySplits = useMemo(() => {
+  // Family groups (Gemini / Claude & GPT / …, windows 5h + weekly) for any
+  // connection whose quotas come as "<family>_<session|weekly>" — decided by
+  // the SHAPE of the data, not by provider name. Only entries with such groups
+  // are kept, so the render falls back to the plain table for everyone else.
+  const familySplits = useMemo(() => {
     const splits = new Map();
     connections.forEach((conn) => {
-      if (conn.provider !== "antigravity" && conn.provider !== "antigravity-acp") return;
-      splits.set(
-        conn.id,
-        splitAntigravityFamilyQuotas(quotaData[conn.id]?.quotas),
-      );
+      const split = splitAntigravityFamilyQuotas(quotaData[conn.id]?.quotas);
+      if (split.groups.length > 0) splits.set(conn.id, split);
     });
     return splits;
   }, [connections, quotaData]);
@@ -1180,10 +1179,7 @@ export default function ProviderLimits() {
           const resetCreditCount = getCodexResetCreditCount(quota);
           const isResettingLimit = resettingLimitId === conn.id;
           const rowBusy = deletingId === conn.id || togglingId === conn.id || isResettingLimit;
-          const antigravitySplit =
-            conn.provider === "antigravity" || conn.provider === "antigravity-acp"
-              ? antigravitySplits.get(conn.id) || EMPTY_FAMILY_SPLIT
-              : EMPTY_FAMILY_SPLIT;
+          const antigravitySplit = familySplits.get(conn.id) || EMPTY_FAMILY_SPLIT;
 
           return (
             <Card
@@ -1405,8 +1401,8 @@ export default function ProviderLimits() {
                   <div className="text-center py-5">
                     <p className="text-xs text-text-muted">{quota.message}</p>
                   </div>
-                ) : conn.provider === "antigravity" || conn.provider === "antigravity-acp" ? (
-                  // agy-style: family groups only (Gemini, Claude & GPT, …).
+                ) : antigravitySplit.groups.length > 0 ? (
+                  // Family groups (Gemini, Claude & GPT, …) when the data has them.
                   // The backend's ~37 per-model rows are intentionally not
                   // rendered; the same data drives the group windows.
                   <AntigravityFamilyGroups
