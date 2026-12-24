@@ -187,13 +187,9 @@ export function getProvidersByKind(kind) {
 }
 
 // Derive từ registry features flags
-export const USAGE_SUPPORTED_PROVIDERS = REGISTRY
-  .filter(r => r.features?.usage)
-  .map(r => r.id);
-
-export const USAGE_APIKEY_PROVIDERS = REGISTRY
-  .filter(r => r.features?.usageApikey)
-  .map(r => r.id);
+// "Quem tem quota" não é lista do frontend: vem do backend (registro de
+// usage em usage_registry.go) via /api/providers/client → usageProviders.
+// A lista derivada de features.usage foi a causa do #62.
 
 // Canonical, always-complete provider list for API-key ACL pickers.
 // Derived from AI_PROVIDERS — excludes hidden (media-only) providers.

@@ -45,7 +45,6 @@ import {
 } from "./utils";
 import Card from "@/shared/components/Card";
 import { ConfirmModal, EditConnectionModal } from "@/shared/components";
-import { USAGE_SUPPORTED_PROVIDERS } from "@/shared/constants/providers";
 import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 
 // Maps the stored providerSpecificData.authMethod to a human label for Kiro.
@@ -196,6 +195,8 @@ export default function ProviderLimits() {
     } catch { /* non-fatal: URL sync is best-effort */ }
   }, [pathname, router, searchParams]);
   const [providerOptions, setProviderOptions] = useState([]);
+  // Providers com quota implementada — vem de /api/providers/client (registro do backend).
+  const [usageProviders, setUsageProviders] = useState([]);
   const [modelFilter, setModelFilter] = useState("all");
   const [accountFilter, setAccountFilter] = useState("all");
   const [quotaSortMode, setQuotaSortMode] = useState("default");
@@ -249,6 +250,9 @@ export default function ProviderLimits() {
 
         setConnections(connectionList);
         setProviderOptions(getProviderOptions(data.providerOptions));
+        // Quem tem quota vem do backend (registro de usage), não de uma lista
+        // do frontend — a lista própria foi a causa do #62.
+        setUsageProviders(Array.isArray(data.usageProviders) ? data.usageProviders : []);
         setPagination(nextPagination);
         setTotals(nextTotals);
         setPage(getPaginationPageValue(data.pagination, targetPage));
@@ -257,6 +261,7 @@ export default function ProviderLimits() {
         console.error("Error fetching connections:", error);
         setConnections([]);
         setProviderOptions([]);
+        setUsageProviders([]);
         setPagination({ page: 1, pageSize, total: 0, totalPages: 1 });
         setTotals({ eligibleConnections: 0, providerFilteredConnections: 0 });
         return [];
@@ -497,7 +502,7 @@ export default function ProviderLimits() {
           await fetchConnections();
           setShowEditModal(false);
           setSelectedConnection(null);
-          if (USAGE_SUPPORTED_PROVIDERS.includes(provider)) {
+          if (usageProviders.includes(provider)) {
             await fetchQuota(connectionId, provider);
           }
         }

@@ -191,10 +191,21 @@ func TestACPParseUsageFromRealAgyText(t *testing.T) {
 // Rota de quota do painel: um turno /usage no agy devolve plan + quotas no
 // formato que o ProviderLimits já renderiza por família.
 func TestACPUsageEndpointServesFamilyQuotas(t *testing.T) {
-	_, _ = acpHarness(t, "ok")
-	contracts := &UsageContracts{}
+	send, _ := acpHarness(t, "ok")
+	connections := database.Connections{DB: send.Connections.(database.Connections).DB}
+	// Caminho real do tracker: Get resolve a conexão e despacha pelo registro.
+	contracts := &UsageContracts{Connections: connections}
+	if !hasUsage("antigravity-acp") {
+		t.Fatal("antigravity-acp deveria estar no registro de quota")
+	}
 	w := httptest.NewRecorder()
-	contracts.antigravityACPUsage(w, httptest.NewRequest("GET", "/api/usage/x", nil))
+	active := true
+	list, _ := connections.List(context.Background(), "antigravity-acp", &active)
+	route := chi.NewRouteContext()
+	route.URLParams.Add("connectionId", ttsString(list[0]["id"]))
+	req := httptest.NewRequest("GET", "/api/usage/x", nil)
+	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, route))
+	contracts.Get(w, req)
 	if w.Code != 200 {
 		t.Fatalf("status %d: %s", w.Code, w.Body.String())
 	}

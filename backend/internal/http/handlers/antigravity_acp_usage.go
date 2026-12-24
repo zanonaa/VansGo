@@ -3,7 +3,6 @@ package handlers
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"regexp"
 	"strings"
 	"time"
@@ -159,25 +158,4 @@ func acpUsageQuota(ctx context.Context) (map[string]any, string, error) {
 	text, _, _, _ := result.snapshot()
 	plan := session.Plan
 	return parseACPUsage(text, time.Now()), plan, nil
-}
-
-// antigravityACPUsage é a entrada do dispatch de quota do painel.
-func (u *UsageContracts) antigravityACPUsage(w http.ResponseWriter, r *http.Request) {
-	quotas, plan, err := acpUsageQuota(r.Context())
-	if err != nil {
-		message := "Antigravity (ACP) error: " + err.Error()
-		if acpAuthRequired(err) {
-			message = "Antigravity (ACP) is not signed in on this host. Chat will fail until `agy acp --login` is run."
-		}
-		nodeReply(w, 200, map[string]any{"message": message, "quotas": map[string]any{}})
-		return
-	}
-	if plan == "" {
-		plan = "Antigravity"
-	}
-	if len(quotas) == 0 {
-		nodeReply(w, 200, map[string]any{"plan": plan, "message": "Antigravity (ACP) connected. Quota information unavailable.", "quotas": map[string]any{}})
-		return
-	}
-	nodeReply(w, 200, map[string]any{"plan": plan, "quotas": quotas})
 }

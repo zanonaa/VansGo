@@ -55,9 +55,7 @@ func (u *UsageContracts) Get(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	auth := ttsString(connection["authType"])
-	eligible := auth == "oauth" || (auth == "apikey" || auth == "api_key") && usageAPIKeyProviders[ttsString(connection["provider"])]
-	if !eligible {
+	if !trackerEligible(connection) {
 		nodeReply(w, 200, map[string]any{"message": "Usage not available for this connection"})
 		return
 	}
