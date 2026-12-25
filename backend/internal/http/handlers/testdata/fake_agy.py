@@ -73,6 +73,16 @@ def emit_turn(session_id):
         notify("session/update", {"sessionId": session_id, "update": {
             "sessionUpdate": "usage_update", "used": 11535, "size": 1048576}})
         return
+    if os.environ.get("FAKE_ACP_FENCE") == "1":
+        # Fence comum (não é tool call): o conteúdo retido pelo streamGuard
+        # precisa voltar como texto no fim do turno, intacto.
+        for text in ["Exemplo:\n\n", "```json\n{\"exemplo\": true}\n", "```"]:
+            notify("session/update", {"sessionId": session_id, "update": {
+                "sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": text}}})
+            time.sleep(0.02)
+        notify("session/update", {"sessionId": session_id, "update": {
+            "sessionUpdate": "usage_update", "used": 11535, "size": 1048576}})
+        return
     for text in ["Olá", ", ", "mundo!"]:
         notify("session/update", {"sessionId": session_id, "update": {
             "sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": text}}})

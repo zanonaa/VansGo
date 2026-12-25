@@ -254,16 +254,18 @@ func (t *TranslatorSend) SendAntigravityACP(w http.ResponseWriter, r *http.Reque
 	// Tradução one-way: o agente pediu ferramenta → devolve tool_calls pro
 	// cliente executar; o resultado volta como mensagem tool no request
 	// seguinte (loop padrão de agentes). O texto limpo substitui o bruto
-	// (o bloco não é conteúdo). Em stream+tools o streamGuard segura a cauda
-	// a partir da última crase — o fence pode fechar só no fim do turno —
-	// então ele volta pro texto ANTES do split pra ser detectado.
+	// (o bloco não é conteúdo). Em stream+tools o streamGuard segura o texto
+	// a partir da abertura de um fence — o tool call pode fechar só no fim
+	// do turno — então ele volta pro texto ANTES do split pra ser detectado.
 	text, _, _, denied := result.snapshot()
 	if denied > 0 {
 		slog.Warn("antigravity ACP: permissões negadas no turn", "count", denied, "model", model)
 	}
+	// O que já foi streamado de conteúdo (tudo menos o guard retido).
+	streamed := text
 	if toolsMode && stream && streamGuard != "" {
-		// Turno acabou sem fechar tool call: o retido (fence ou cauda) é
-		// conteúdo normal (ex.: o agente mostrou um exemplo de código).
+		// Turno acabou: o retido volta pro texto pra o split decidir se é
+		// tool call ou conteúdo normal (ex.: bloco de código de exemplo).
 		text += streamGuard
 		streamGuard = ""
 	}
@@ -328,6 +330,13 @@ func (t *TranslatorSend) SendAntigravityACP(w http.ResponseWriter, r *http.Reque
 	}
 
 	if stream {
+		// Em modo tools, o guard retido que NÃO virou tool call é conteúdo:
+		// entrega agora (o callback só segura quando vê fence aberto).
+		if toolsMode && streamed != "" {
+			if rest := strings.TrimPrefix(clean, streamed); rest != "" {
+				emit(map[string]any{"content": rest}, nil)
+			}
+		}
 		// Chunk final: finish_reason + usage (sem conteúdo duplicado).
 		emit(map[string]any{}, acpFinish(promptResult.StopReason))
 		if usage != nil {

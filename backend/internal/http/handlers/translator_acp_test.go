@@ -574,3 +574,51 @@ func TestACPPoolProcessSurvivesRequestEnd(t *testing.T) {
 		t.Fatalf("sessions=%d (processo do pool morreu com o request?)", sessions)
 	}
 }
+
+// Em stream+tools, fence que NÃO é tool call (bloco de código comum) tem o
+// conteúdo retido entregue no fim do turno — não pode sumir do stream.
+func TestACPStreamToolsFlushesNonToolFence(t *testing.T) {
+	send, _ := acpHarness(t, "ok")
+	t.Setenv("FAKE_ACP_FENCE", "1")
+	body := `{"model":"agp/gemini-helium-low","stream":true,"messages":[{"role":"user","content":"mostre um exemplo json"}],"tools":[{"type":"function","function":{"name":"lookup","parameters":{"type":"object"}}}]}`
+	w, request := acpRequest(body)
+	send.SendAntigravityACP(w, request, "antigravity-acp", "gemini-helium-low", acpBody(t, body), "openai", true)
+	if w.Code != 200 {
+		t.Fatalf("status %d", w.Code)
+	}
+	var text strings.Builder
+	finish := ""
+	for _, line := range strings.Split(w.Body.String(), "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "data: ") || line == "data: [DONE]" {
+			continue
+		}
+		var chunk struct {
+			Choices []struct {
+				Delta struct {
+					Content   string `json:"content"`
+					ToolCalls []any  `json:"tool_calls"`
+				} `json:"delta"`
+				FinishReason any `json:"finish_reason"`
+			} `json:"choices"`
+		}
+		if json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &chunk) != nil {
+			t.Fatalf("chunk inválido: %s", line)
+		}
+		for _, choice := range chunk.Choices {
+			text.WriteString(choice.Delta.Content)
+			if len(choice.Delta.ToolCalls) > 0 {
+				t.Fatal("bloco comum virou tool_call")
+			}
+			if s, ok := choice.FinishReason.(string); ok {
+				finish = s
+			}
+		}
+	}
+	if !strings.Contains(text.String(), "```json") || !strings.Contains(text.String(), `"exemplo"`) {
+		t.Fatalf("conteúdo do fence perdido no stream: %q", text.String())
+	}
+	if finish != "stop" {
+		t.Fatalf("finish=%q", finish)
+	}
+}
