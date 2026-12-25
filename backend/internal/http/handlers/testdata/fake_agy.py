@@ -62,6 +62,17 @@ def emit_turn(session_id):
                 {"optionId": "reject", "name": "Reject", "kind": "reject_once"},
             ],
         }})
+    if os.environ.get("FAKE_ACP_TOOLS") == "1":
+        # Modo decisor de tool call: responde o turno com um bloco
+        # ```tool_call``` (contrato do protocolo do gateway) em chunks que
+        # espelham o stream do agy real — o fence pode fechar só no fim.
+        for text in ["Consulta recebida.\n\n", "```tool_call\n{\"name\": \"lookup\", \"arguments\": {\"q\": \"x\"}}\n", "```"]:
+            notify("session/update", {"sessionId": session_id, "update": {
+                "sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": text}}})
+            time.sleep(0.02)
+        notify("session/update", {"sessionId": session_id, "update": {
+            "sessionUpdate": "usage_update", "used": 11535, "size": 1048576}})
+        return
     for text in ["Olá", ", ", "mundo!"]:
         notify("session/update", {"sessionId": session_id, "update": {
             "sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": text}}})
@@ -122,6 +133,9 @@ def handle(msg):
         send({"jsonrpc": "2.0", "id": rid, "result": {"stopReason": "end_turn", "usage": {
             "inputTokens": 11509, "outputTokens": 26, "cachedReadTokens": 0,
             "cachedWriteTokens": 0, "thoughtTokens": 24, "totalTokens": 11535}}})
+    elif method == "session/cancel":
+        # Notificação sem id: registra pra o teste verificar o cancelamento.
+        log({"method": method, "id": None, "params": params})
     elif method == "session/close":
         send({"jsonrpc": "2.0", "id": rid, "result": {}})
     elif rid is not None:

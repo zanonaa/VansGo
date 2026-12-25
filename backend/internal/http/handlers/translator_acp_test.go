@@ -36,6 +36,8 @@ func acpHarness(t *testing.T, mode string) (*TranslatorSend, string) {
 	t.Setenv("FAKE_ACP_LOG", logFile)
 	t.Setenv("DATA_DIR", dir)
 	agpModelsCache = nil
+	acpPoolDrain()
+	t.Cleanup(acpPoolDrain)
 
 	db, err := database.Open(context.Background(), t.TempDir(), "NORMAL")
 	if err != nil {
@@ -134,7 +136,7 @@ func TestACPNonStreamTurn(t *testing.T) {
 			}
 		}
 	}
-	want := []string{"initialize", "session/new", "session/prompt", "session/close"}
+	want := []string{"initialize", "session/new", "session/prompt"}
 	if strings.Join(methods, ",") != strings.Join(want, ",") {
 		t.Fatalf("protocolo: %v", methods)
 	}
@@ -380,5 +382,162 @@ func TestACPAutoModelFamilyMissing(t *testing.T) {
 	// Corpo é JSON: as aspas da mensagem vêm escapadas (\"carbon\").
 	if w.Code != 400 || !strings.Contains(w.Body.String(), `family \"carbon\"`) {
 		t.Fatalf("status %d: %s", w.Code, w.Body.String())
+	}
+}
+
+// ContentBlocks do ACP nunca passam do limite configurado e o texto completo
+// (inclusive UTF-8) é preservado sem marcador de truncamento.
+func TestACPBlocksForSplitsWithoutTruncation(t *testing.T) {
+	text := strings.Repeat("á", acpBlockMax/2+10)
+	blocks := acpBlocksFor(text)
+	if len(blocks) < 2 {
+		t.Fatalf("esperava múltiplos blocos, veio %d", len(blocks))
+	}
+	var joined strings.Builder
+	for _, block := range blocks {
+		entry, _ := block.(map[string]any)
+		part := ttsString(entry["text"])
+		if len([]byte(part)) > acpBlockMax {
+			t.Fatalf("bloco excede limite: %d", len([]byte(part)))
+		}
+		joined.WriteString(part)
+	}
+	if joined.String() != text || strings.Contains(joined.String(), "<truncated") {
+		t.Fatalf("texto não preservado: bytes=%d esperado=%d", joined.Len(), len(text))
+	}
+}
+
+func TestACPToolCallSplit(t *testing.T) {
+	input := "Antes\n```tool_call\n{\"name\":\"lookup\",\"arguments\":{\"q\":\"x\"}}\n```\n```tool_call\n{inválido}\n```\nDepois\n```tool_call extra\n{\"name\":\"save\",\"arguments\":\"raw words\"}\n```"
+	clean, calls := acpToolCallSplit(input)
+	if len(calls) != 2 || !strings.Contains(clean, "Antes") || !strings.Contains(clean, "Depois") || strings.Contains(clean, "lookup") {
+		t.Fatalf("clean=%q calls=%#v", clean, calls)
+	}
+	first := calls[0]["function"].(map[string]any)
+	if first["name"] != "lookup" || first["arguments"] != `{"q":"x"}` {
+		t.Fatalf("primeira call: %#v", first)
+	}
+	second := calls[1]["function"].(map[string]any)
+	if second["name"] != "save" || second["arguments"] != `"raw words"` {
+		t.Fatalf("segunda call: %#v", second)
+	}
+}
+
+func TestACPToolCallTurnCancelsAndReturnsOpenAITools(t *testing.T) {
+	send, logPath := acpHarness(t, "ok")
+	t.Setenv("FAKE_ACP_TOOLS", "1")
+	body := `{"model":"agp/gemini-helium-low","messages":[{"role":"user","content":"procure x"}],"tools":[{"type":"function","function":{"name":"lookup","parameters":{"type":"object"}}}],"stream":false}`
+	w, request := acpRequest(body)
+	send.SendAntigravityACP(w, request, "antigravity-acp", "gemini-helium-low", acpBody(t, body), "openai", false)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"finish_reason":"tool_calls"`) || !strings.Contains(w.Body.String(), `"name":"lookup"`) {
+		t.Fatalf("status %d: %s", w.Code, w.Body.String())
+	}
+	if strings.Contains(w.Body.String(), "Consulta recebida") || strings.Contains(w.Body.String(), "```tool_call") {
+		t.Fatalf("texto/bloco vazou na resposta: %s", w.Body.String())
+	}
+	cancelled := false
+	for _, entry := range acpReadLog(t, logPath) {
+		if ttsString(entry["method"]) == "session/cancel" {
+			cancelled = true
+		}
+	}
+	if !cancelled {
+		t.Fatal("session/cancel não foi enviado")
+	}
+}
+
+func TestACPDenySettingsBootstrap(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("AGY_GEMINI_DIR", dir)
+	acpEnsureDenySettings()
+	path := filepath.Join(dir, "antigravity-cli", "settings.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var settings map[string]any
+	if err := json.Unmarshal(raw, &settings); err != nil {
+		t.Fatal(err)
+	}
+	permissions, _ := settings["permissions"].(map[string]any)
+	deny, _ := permissions["deny"].([]any)
+	if len(deny) != len(acpDenyActions) {
+		t.Fatalf("deny=%#v, esperava %d ações", deny, len(acpDenyActions))
+	}
+}
+
+// Pool: mesmo âncora (primeira mensagem user) → segunda request reusa a
+// sessão (sem session/new) e o prompt é só o delta (não repete o histórico).
+func TestACPPoolReusesSessionAndSendsDelta(t *testing.T) {
+	send, logPath := acpHarness(t, "ok")
+	base := `{"model":"agp/gemini-helium-low","stream":false,"messages":[` +
+		`{"role":"system","content":"Seja breve."},{"role":"user","content":"Diga olá"}]}`
+	w, request := acpRequest(base)
+	send.SendAntigravityACP(w, request, "antigravity-acp", "gemini-helium-low", acpBody(t, base), "openai", false)
+	if w.Code != 200 {
+		t.Fatalf("turn 1: status %d", w.Code)
+	}
+	follow := `{"model":"agp/gemini-helium-low","stream":false,"messages":[` +
+		`{"role":"system","content":"Seja breve."},{"role":"user","content":"Diga olá"},` +
+		`{"role":"assistant","content":"Olá, mundo!"},{"role":"user","content":"E tchau?"}]}`
+	w2, request2 := acpRequest(follow)
+	send.SendAntigravityACP(w2, request2, "antigravity-acp", "gemini-helium-low", acpBody(t, follow), "openai", false)
+	if w2.Code != 200 {
+		t.Fatalf("turn 2: status %d body %s", w2.Code, w2.Body.String())
+	}
+	var sessions, prompts int
+	var secondPrompt string
+	for _, entry := range acpReadLog(t, logPath) {
+		switch ttsString(entry["method"]) {
+		case "session/new":
+			sessions++
+		case "session/prompt":
+			prompts++
+			params, _ := entry["params"].(map[string]any)
+			blocks, _ := params["prompt"].([]any)
+			if len(blocks) > 0 {
+				block, _ := blocks[0].(map[string]any)
+				secondPrompt = ttsString(block["text"])
+			}
+		}
+	}
+	if sessions != 1 || prompts != 2 {
+		t.Fatalf("sessions=%d prompts=%d (esperava 1/2)", sessions, prompts)
+	}
+	if strings.Contains(secondPrompt, "Diga olá") {
+		t.Fatalf("2º prompt não é delta: %q", secondPrompt)
+	}
+	if !strings.Contains(secondPrompt, "E tchau?") {
+		t.Fatalf("2º prompt sem a mensagem nova: %q", secondPrompt)
+	}
+}
+
+// Histórico divergente sob a mesma âncora → pool vira miss (sessão nova), sem
+// reusar contexto de outro thread.
+func TestACPPoolPrefixDivergenceStartsFresh(t *testing.T) {
+	send, logPath := acpHarness(t, "ok")
+	first := `{"model":"agp/gemini-helium-low","stream":false,"messages":[{"role":"user","content":"Diga olá"}]}`
+	w, request := acpRequest(first)
+	send.SendAntigravityACP(w, request, "antigravity-acp", "gemini-helium-low", acpBody(t, first), "openai", false)
+	if w.Code != 200 {
+		t.Fatalf("turn 1: status %d", w.Code)
+	}
+	other := `{"model":"agp/gemini-helium-low","stream":false,"messages":[` +
+		`{"role":"system","content":"Persona diferente"},` +
+		`{"role":"user","content":"Diga olá"},{"role":"assistant","content":"Outra coisa"},` +
+		`{"role":"user","content":"Contexto divergiu"}]}`
+	w2, request2 := acpRequest(other)
+	send.SendAntigravityACP(w2, request2, "antigravity-acp", "gemini-helium-low", acpBody(t, other), "openai", false)
+	if w2.Code != 200 {
+		t.Fatalf("turn 2: status %d", w2.Code)
+	}
+	sessions := 0
+	for _, entry := range acpReadLog(t, logPath) {
+		if ttsString(entry["method"]) == "session/new" {
+			sessions++
+		}
+	}
+	if sessions != 2 {
+		t.Fatalf("sessions=%d (esperava 2: divergência vira sessão nova)", sessions)
 	}
 }
