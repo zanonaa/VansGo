@@ -541,3 +541,36 @@ func TestACPPoolPrefixDivergenceStartsFresh(t *testing.T) {
 		t.Fatalf("sessions=%d (esperava 2: divergência vira sessão nova)", sessions)
 	}
 }
+
+// O processo agy do pool não pode morrer junto com o request que o criou
+// (regressão do exec.CommandContext com ctx do request): depois do turn 1,
+// o processo precisa continuar vivo pra o take do turn 2 dar hit.
+func TestACPPoolProcessSurvivesRequestEnd(t *testing.T) {
+	send, logPath := acpHarness(t, "ok")
+	body := `{"model":"agp/gemini-helium-low","stream":false,"messages":[{"role":"user","content":"Diga olá"}]}`
+	w, request := acpRequest(body)
+	send.SendAntigravityACP(w, request, "antigravity-acp", "gemini-helium-low", acpBody(t, body), "openai", false)
+	if w.Code != 200 {
+		t.Fatalf("turn 1: status %d", w.Code)
+	}
+	// O request já terminou (SendAntigravityACP retornou, contexto cancelado).
+	// Se o bug voltar, o take devolve miss por isDead() e o 2º turno cria
+	// session/new (sessions=2 em vez de 1).
+	follow := `{"model":"agp/gemini-helium-low","stream":false,"messages":[` +
+		`{"role":"user","content":"Diga olá"},{"role":"assistant","content":"Olá, mundo!"},` +
+		`{"role":"user","content":"E tchau?"}]}`
+	w2, request2 := acpRequest(follow)
+	send.SendAntigravityACP(w2, request2, "antigravity-acp", "gemini-helium-low", acpBody(t, follow), "openai", false)
+	if w2.Code != 200 {
+		t.Fatalf("turn 2: status %d", w2.Code)
+	}
+	sessions := 0
+	for _, entry := range acpReadLog(t, logPath) {
+		if ttsString(entry["method"]) == "session/new" {
+			sessions++
+		}
+	}
+	if sessions != 1 {
+		t.Fatalf("sessions=%d (processo do pool morreu com o request?)", sessions)
+	}
+}

@@ -67,7 +67,11 @@ func (t *TranslatorSend) SendAntigravityACP(w http.ResponseWriter, r *http.Reque
 		knownLen = pooledLen
 	} else {
 		var err error
-		process, err = startACP(r.Context())
+		// O processo agy precisa sobreviver ao request: ele vive no pool pra
+		// o próximo turno do mesmo thread. Sem WithoutCancel, o cancelamento
+		// do request HTTP mataria o agy (exec.CommandContext) e todo take do
+		// pool viraria miss. O shutdown fecha tudo via acpPoolDrain.
+		process, err = startACP(context.WithoutCancel(r.Context()))
 		if err != nil {
 			fail(502, "Antigravity ACP: "+err.Error())
 			return
@@ -181,13 +185,15 @@ func (t *TranslatorSend) SendAntigravityACP(w http.ResponseWriter, r *http.Reque
 			return
 		}
 		streamGuard += text
-		if cut := strings.LastIndex(streamGuard, "`"); cut >= 0 {
-			hold := streamGuard[cut:]
-			streamGuard = streamGuard[:cut]
-			if streamGuard != "" {
-				emit(map[string]any{"content": streamGuard}, nil)
+		// Fence aberto (```): segura da abertura em diante até o fim do
+		// turno — o bloco pode ser um tool_call e o fechamento pode chegar
+		// só no último chunk (segurar da "última crase" vazava o corpo).
+		// Sem fence no buffer, tudo flui na hora.
+		if idx := strings.Index(streamGuard, "```"); idx >= 0 {
+			if idx > 0 {
+				emit(map[string]any{"content": streamGuard[:idx]}, nil)
+				streamGuard = streamGuard[idx:]
 			}
-			streamGuard = hold
 			return
 		}
 		emit(map[string]any{"content": streamGuard}, nil)
@@ -256,6 +262,8 @@ func (t *TranslatorSend) SendAntigravityACP(w http.ResponseWriter, r *http.Reque
 		slog.Warn("antigravity ACP: permissões negadas no turn", "count", denied, "model", model)
 	}
 	if toolsMode && stream && streamGuard != "" {
+		// Turno acabou sem fechar tool call: o retido (fence ou cauda) é
+		// conteúdo normal (ex.: o agente mostrou um exemplo de código).
 		text += streamGuard
 		streamGuard = ""
 	}
