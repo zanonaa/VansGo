@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { cn } from "@/shared/utils/cn";
 import Button from "./Button";
 import Tooltip from "./Tooltip";
@@ -12,6 +12,47 @@ const MODAL_SIZES = {
   xl: "max-w-xl",
   full: "max-w-4xl",
 };
+
+// Pilha de modais abertos. Antes todo Modal escutava Escape no document e
+// todos tinham z-50 fixo: com um picker sobre um formulário, um Escape
+// fechava OS DOIS, e o Close do form (por baixo) podia ser clicado — o form
+// fechava e o picker ficava órfão cobrindo a tela. Agora só o modal do TOPO
+// reage a Escape, e cada nível empilha acima do anterior.
+//
+// A pilha é uma fonte externa (useSyncExternalStore): entrar/sair dispara uma
+// notificação, e cada modal LÊ a sua posição no render — sem setState dentro
+// de effect.
+const modalStack = [];
+const modalListeners = new Set();
+function notifyModalStack() {
+  for (const listener of modalListeners) listener();
+}
+function subscribeModalStack(listener) {
+  modalListeners.add(listener);
+  return () => modalListeners.delete(listener);
+}
+function useModalStack(isOpen) {
+  const idRef = useRef({});
+  const level = useSyncExternalStore(
+    subscribeModalStack,
+    () => {
+      const i = modalStack.indexOf(idRef.current);
+      return i >= 0 ? i + 1 : 0;
+    },
+    () => 0,
+  );
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    modalStack.push(idRef.current);
+    notifyModalStack();
+    return () => {
+      const i = modalStack.indexOf(idRef.current);
+      if (i >= 0) modalStack.splice(i, 1);
+      notifyModalStack();
+    };
+  }, [isOpen]);
+  return { level, isTop: () => modalStack[modalStack.length - 1] === idRef.current };
+}
 
 export default function Modal({
   isOpen,
@@ -26,6 +67,7 @@ export default function Modal({
 }) {
   const sizeClass = MODAL_SIZES[size] || MODAL_SIZES.md;
   const onCloseRef = useRef(onClose);
+  const { level, isTop } = useModalStack(isOpen);
   useEffect(() => {
     onCloseRef.current = onClose;
   });
@@ -41,7 +83,7 @@ export default function Modal({
 
   useEffect(() => {
     const handleEscape = (e) => {
-      if (e.key === "Escape" && isOpen) onCloseRef.current();
+      if (e.key === "Escape" && isOpen && isTop()) onCloseRef.current();
     };
     document.addEventListener("keydown", handleEscape);
     return () => document.removeEventListener("keydown", handleEscape);
@@ -50,7 +92,7 @@ export default function Modal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 flex items-center justify-center p-4" style={{ zIndex: 50 + level - 1 }}>
       {/* Overlay */}
       <div
         className="absolute inset-0 bg-black/50 backdrop-blur-[2px] fade-in"
