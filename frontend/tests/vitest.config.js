@@ -1,10 +1,15 @@
 import { defineConfig } from "vitest/config";
 import { resolve } from "path";
 import { fileURLToPath } from "url";
+import { jsxInJs } from "../vite.config.js";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 
+// JSX lives in .js files under src/ (App Router convention). Without this
+// plugin no test could import a component — which is why "render" bugs like
+// a dead identifier in a useMemo deps array only surfaced for the user.
 export default defineConfig({
+  plugins: [jsxInJs()],
   test: {
     environment: "node",
     globals: true,

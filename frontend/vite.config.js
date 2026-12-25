@@ -24,6 +24,8 @@ function jsxInJs() {
   };
 }
 
+export { jsxInJs, srcRoot };
+
 // Fundação Vite da SPA.
 // JSX em .js é pré-processado pelo plugin jsxInJs; imports @/compat/* fornecem
 // as APIs de navegação/imagem/link/dynamic sobre react-router e React.lazy.
