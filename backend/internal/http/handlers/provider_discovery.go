@@ -54,6 +54,35 @@ func init() {
 	}
 }
 
+// normalizeModelList garante UM formato pro frontend: cada item é
+// {id, name}, com name caindo pro id quando o provedor não envia (nvidia,
+// tokenharbor, glm…). Antes o payload cru do provedor seguia direto e o
+// picker quebrava em `name.localeCompare` — e cada provider de listagem
+// "GET /models com Bearer" precisaava de um case próprio pra isso.
+func normalizeModelList(models any) []any {
+	list, ok := models.([]any)
+	if !ok {
+		return []any{}
+	}
+	out := make([]any, 0, len(list))
+	for _, item := range list {
+		entry, ok := item.(map[string]any)
+		if !ok {
+			if id, ok := item.(string); ok && id != "" {
+				out = append(out, map[string]any{"id": id, "name": id})
+			}
+			continue
+		}
+		id := firstNonEmpty(entry["id"], entry["slug"], entry["model"], entry["name"])
+		if id == nil || ttsString(id) == "" {
+			continue
+		}
+		name := firstNonEmpty(entry["name"], entry["display_name"], entry["displayName"], entry["title"], id)
+		out = append(out, map[string]any{"id": ttsString(id), "name": ttsString(name)})
+	}
+	return out
+}
+
 func (d *ProviderDiscovery) Get(w http.ResponseWriter, r *http.Request) {
 	fail := func() { nodeReply(w, 500, map[string]any{"error": "Failed to fetch models"}) }
 	connection, err := d.Connections.Get(r.Context(), chi.URLParam(r, "id"))
@@ -79,7 +108,7 @@ func (d *ProviderDiscovery) Get(w http.ResponseWriter, r *http.Request) {
 			nodeReply(w, status, map[string]any{"error": "Failed to fetch models: " + err.Error()})
 			return
 		}
-		nodeReply(w, 200, map[string]any{"provider": provider, "connectionId": connection["id"], "models": models})
+		nodeReply(w, 200, map[string]any{"provider": provider, "connectionId": connection["id"], "models": normalizeModelList(models)})
 		return
 	}
 
@@ -176,22 +205,5 @@ func (d *ProviderDiscovery) Get(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	// Formato "slug/display_name" (codex): normaliza pra id/name.
-	if list, ok := models.([]any); ok && len(list) > 0 {
-		if first, ok := list[0].(map[string]any); ok && first["slug"] != nil && first["id"] == nil {
-			normalized := make([]any, 0, len(list))
-			for _, item := range list {
-				entry, ok := item.(map[string]any)
-				if !ok {
-					continue
-				}
-				normalized = append(normalized, map[string]any{
-					"id":   entry["slug"],
-					"name": firstNonEmpty(entry["display_name"], entry["slug"]),
-				})
-			}
-			models = normalized
-		}
-	}
-	nodeReply(w, 200, map[string]any{"provider": provider, "connectionId": connection["id"], "models": models})
+	nodeReply(w, 200, map[string]any{"provider": provider, "connectionId": connection["id"], "models": normalizeModelList(models)})
 }
