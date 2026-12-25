@@ -50,6 +50,13 @@ func (t *TranslatorSend) SendAntigravityACP(w http.ResponseWriter, r *http.Reque
 			return
 		}
 	}
+	// O intermediate Responses carrega tools no shape plano da API Responses
+	// ({"type":"function","name":...}); o protocolo do ACP fala OpenAI aninhado
+	// ({"type":"function","function":{...}}). Normaliza aqui — só no executor
+	// ACP, sem tocar no intermediate compartilhado pelos outros providers.
+	if tools, ok := body["tools"].([]any); ok && len(tools) > 0 {
+		body["tools"] = normalizeACPTools(tools)
+	}
 
 	// Pool de sessões: a âncora do thread é o hash da primeira mensagem
 	// user, estável conforme o histórico cresce. Com sessão viva, o turno
@@ -271,6 +278,12 @@ func (t *TranslatorSend) SendAntigravityACP(w http.ResponseWriter, r *http.Reque
 	}
 	clean, toolChoices := acpToolCallSplit(text)
 	if len(toolChoices) > 0 {
+		// A sessão sobrevive ao tool call: o agy já viu len(messages)
+		// mensagens; knownLen = len+1 aponta pra call assistant que o cliente
+		// vai anexar — o request seguinte (com o tool result no fim) passa no
+		// hash do prefixo e o delta começa exatamente no result.
+		acpPoolPut(key, process, session.SessionID, messages)
+		dropOnExit = false
 		// O agy ainda está no turno; cancela pra ele parar de gerar.
 		process.cancelTurn(session.SessionID)
 		clean = ""
@@ -533,13 +546,14 @@ func acpToolProtocolHeader(tools []any) string {
 // blocos de código ```tool_call``` com um JSON {"name","arguments"} cada
 // (arguments também aceita string JSON). Os blocos casados são removidos do
 // texto de retorno; blocos que não parseiam ficam (texto comum do agente).
-// As calls viram tool_calls OpenAI com id "call_acp-…".
-func acpToolCallSplit(text string) (string, []map[string]any) {
+// As calls viram tool_calls OpenAI (slice de any, contrato do conversor de
+// resposta) com id "call_acp-…".
+func acpToolCallSplit(text string) (string, []any) {
 	matches := acpToolCallBlockRe.FindAllStringSubmatchIndex(text, -1)
 	if len(matches) == 0 {
 		return text, nil
 	}
-	var calls []map[string]any
+	var calls []any
 	var cuts [][]int
 	seen := 0
 	for _, m := range matches {

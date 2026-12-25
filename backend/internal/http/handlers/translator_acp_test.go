@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/zanonaa/VansGo/backend/internal/database"
 )
@@ -413,11 +414,11 @@ func TestACPToolCallSplit(t *testing.T) {
 	if len(calls) != 2 || !strings.Contains(clean, "Antes") || !strings.Contains(clean, "Depois") || strings.Contains(clean, "lookup") {
 		t.Fatalf("clean=%q calls=%#v", clean, calls)
 	}
-	first := calls[0]["function"].(map[string]any)
+	first := calls[0].(map[string]any)["function"].(map[string]any)
 	if first["name"] != "lookup" || first["arguments"] != `{"q":"x"}` {
 		t.Fatalf("primeira call: %#v", first)
 	}
-	second := calls[1]["function"].(map[string]any)
+	second := calls[1].(map[string]any)["function"].(map[string]any)
 	if second["name"] != "save" || second["arguments"] != `"raw words"` {
 		t.Fatalf("segunda call: %#v", second)
 	}
@@ -435,14 +436,86 @@ func TestACPToolCallTurnCancelsAndReturnsOpenAITools(t *testing.T) {
 	if strings.Contains(w.Body.String(), "Consulta recebida") || strings.Contains(w.Body.String(), "```tool_call") {
 		t.Fatalf("texto/bloco vazou na resposta: %s", w.Body.String())
 	}
+	// O processo segue vivo no pool e o cancel é fire-and-forget: o thread do
+	// fake pode não ter flushado o log quando o handler retorna. Espera curta.
 	cancelled := false
-	for _, entry := range acpReadLog(t, logPath) {
-		if ttsString(entry["method"]) == "session/cancel" {
-			cancelled = true
+	deadline := time.Now().Add(2 * time.Second)
+	for !cancelled && time.Now().Before(deadline) {
+		for _, entry := range acpReadLog(t, logPath) {
+			if ttsString(entry["method"]) == "session/cancel" {
+				cancelled = true
+				break
+			}
+		}
+		if !cancelled {
+			time.Sleep(10 * time.Millisecond)
 		}
 	}
 	if !cancelled {
 		t.Fatal("session/cancel não foi enviado")
+	}
+}
+
+// Pool: a sessão sobrevive ao tool call. Turn 1 (com tools) devolve
+// tool_calls; turn 2 traz assistant.tool_calls + tool result e DEVE reusar a
+// mesma sessão (1 session/new, 2 prompts), com delta só do result.
+func TestACPPoolKeepsSessionAcrossToolCall(t *testing.T) {
+	send, logPath := acpHarness(t, "ok")
+	t.Setenv("FAKE_ACP_TOOLS", "1")
+	base := `{"model":"agp/gemini-helium-low","stream":false,"messages":[` +
+		`{"role":"system","content":"Seja breve."},{"role":"user","content":"procure x"}],` +
+		`"tools":[{"type":"function","function":{"name":"lookup","parameters":{"type":"object"}}}]}`
+	w, request := acpRequest(base)
+	send.SendAntigravityACP(w, request, "antigravity-acp", "gemini-helium-low", acpBody(t, base), "openai", false)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"finish_reason":"tool_calls"`) {
+		t.Fatalf("turn 1: status %d body %s", w.Code, w.Body.String())
+	}
+	var completion struct {
+		Choices []struct {
+			Message struct {
+				ToolCalls []struct {
+					ID string `json:"id"`
+				} `json:"tool_calls"`
+			} `json:"message"`
+		} `json:"choices"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &completion); err != nil || len(completion.Choices) != 1 || len(completion.Choices[0].Message.ToolCalls) != 1 {
+		t.Fatalf("turn 1 sem tool_calls: %s", w.Body.String())
+	}
+	id := completion.Choices[0].Message.ToolCalls[0].ID
+	follow := `{"model":"agp/gemini-helium-low","stream":false,"messages":[` +
+		`{"role":"system","content":"Seja breve."},{"role":"user","content":"procure x"},` +
+		`{"role":"assistant","content":null,"tool_calls":[{"id":"` + id + `","type":"function","function":{"name":"lookup","arguments":"{\"q\":\"x\"}"}}]},` +
+		`{"role":"tool","tool_call_id":"` + id + `","content":"Resultado da busca"}]}`
+	w2, request2 := acpRequest(follow)
+	send.SendAntigravityACP(w2, request2, "antigravity-acp", "gemini-helium-low", acpBody(t, follow), "openai", false)
+	if w2.Code != 200 {
+		t.Fatalf("turn 2: status %d body %s", w2.Code, w2.Body.String())
+	}
+	var sessions, prompts int
+	var secondPrompt string
+	for _, entry := range acpReadLog(t, logPath) {
+		switch ttsString(entry["method"]) {
+		case "session/new":
+			sessions++
+		case "session/prompt":
+			prompts++
+			params, _ := entry["params"].(map[string]any)
+			blocks, _ := params["prompt"].([]any)
+			if len(blocks) > 0 {
+				block, _ := blocks[0].(map[string]any)
+				secondPrompt = ttsString(block["text"])
+			}
+		}
+	}
+	if sessions != 1 || prompts != 2 {
+		t.Fatalf("sessions=%d prompts=%d (esperava 1: sessão sobrevive ao tool call)", sessions, prompts)
+	}
+	if strings.Contains(secondPrompt, "procure x") {
+		t.Fatalf("2º prompt não é delta: %q", secondPrompt)
+	}
+	if !strings.Contains(secondPrompt, "Resultado da busca") {
+		t.Fatalf("2º prompt sem o tool result: %q", secondPrompt)
 	}
 }
 
