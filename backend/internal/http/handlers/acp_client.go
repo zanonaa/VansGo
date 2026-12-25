@@ -3,6 +3,8 @@ package handlers
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -31,7 +34,61 @@ const (
 	acpSessionTimeout    = 60 * time.Second
 	acpSetModelTimeout   = 20 * time.Second
 	acpCloseTimeout      = 10 * time.Second
+
+	// O agy corta pela cauda qualquer bloco text maior que 64 KiB
+	// ("<truncated N bytes>"); o teto dos blocos fica em ~60 KiB pra sobrar
+	// folga pro envelope JSON.
+	acpBlockMax = 60 * 1024
+
+	// Pool de sessões: tempo de vida e limite de sessões abertas esperando
+	// o próximo turno do mesmo histórico.
+	acpPoolTTL     = 10 * time.Minute
+	acpPoolMaxSize = 8
 )
+
+// acpDenyActions é o conjunto de ações de ferramenta que o gateway nega no
+// settings.json do agy (doc Permissions, "CLI fine-grained permissions",
+// válida também para clientes `agy acp`). `unsandboxed` não entra: a ação só
+// existe no build business.
+var acpDenyActions = []string{"command(*)", "write_file(*)", "read_url(*)", "execute_url(*)", "download_url(*)", "mcp(*)"}
+
+// acpEnsureDenySettings grava <gemini-dir>/antigravity-cli/settings.json com
+// permissions.deny = acpDenyActions. O agy avalia o deny localmente (sem
+// emitir session/request_permission) e a precedência oficial é
+// Deny > Ask > Allow. Merge conservador: chaves de outras configurações que
+// alguém tenha colocado no arquivo são preservadas; a chave "permissions" é
+// do gateway. Nunca usamos --dangerously-skip-permissions.
+func acpEnsureDenySettings() {
+	root := agyGeminiDir()
+	if root == "" {
+		home, err := os.UserHomeDir()
+		if err != nil || home == "" {
+			return
+		}
+		root = home + "/.gemini"
+	}
+	dir := filepath.Join(root, "antigravity-cli")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return
+	}
+	path := filepath.Join(dir, "settings.json")
+	settings := map[string]any{}
+	if raw, err := os.ReadFile(path); err == nil {
+		_ = json.Unmarshal(raw, &settings)
+	}
+	deny := make([]string, len(acpDenyActions))
+	for i, action := range acpDenyActions {
+		deny[i] = action
+	}
+	settings["permissions"] = map[string]any{"deny": deny}
+	encoded, err := json.MarshalIndent(settings, "", "  ")
+	if err != nil {
+		return
+	}
+	if err := os.WriteFile(path, append(encoded, '\n'), 0o600); err != nil {
+		return
+	}
+}
 
 // agyPath resolve o binário do agy: env AGY_BIN (testes/override) ou PATH.
 func agyPath() string {
@@ -124,6 +181,12 @@ type acpProcess struct {
 	stderrBuf string
 	dead      chan struct{}
 	closeOnce sync.Once
+
+	// currentModel e modelCatalog refletem a última sessão criada no
+	// processo: sessões em pool reusam o processo, mas não repetem
+	// session/new, então o catálogo da conta vem daqui (proteção por mu).
+	currentModel string
+	modelCatalog []string
 }
 
 // acpSession acumula o que chega durante um turn, indexado por sessionId.
@@ -132,6 +195,7 @@ type acpSession struct {
 	chunks    []string
 	usage     map[string]any
 	tools     []map[string]any
+	toolCalls map[string]map[string]any // toolCallId → último estado (kind/title/rawInput)
 	denied    int
 	callbacks *acpTurnCallbacks
 }
@@ -144,9 +208,36 @@ func (s *acpSession) snapshot() (string, map[string]any, []map[string]any, int) 
 	return strings.Join(s.chunks, ""), usage, tools, s.denied
 }
 
+// toolCallsSnapshot devolve os tool calls do turn na ordem em que
+// apareceram, com o último estado de cada toolCallId.
+func (s *acpSession) toolCallsSnapshot() []map[string]any {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]map[string]any, 0, len(s.tools))
+	for _, tool := range s.tools {
+		id, _ := tool["toolCallId"].(string)
+		if len(s.toolCalls) > 0 {
+			if latest, ok := s.toolCalls[id]; ok {
+				merged := make(map[string]any, len(latest))
+				for key, value := range latest {
+					merged[key] = value
+				}
+				out = append(out, merged)
+				continue
+			}
+		}
+		out = append(out, tool)
+	}
+	return out
+}
+
 // startACP inicia um `agy acp` e faz o initialize. O processo fica vivo até
 // Close ou cancelamento do ctx.
 func startACP(ctx context.Context) (*acpProcess, error) {
+	// Política de permissões: grava/actualiza o settings.json do agy com o
+	// ruleset deny antes do boot — o agy avalia o deny localmente, sem
+	// round-trip. O handler denyPermission segue como segunda barreira.
+	acpEnsureDenySettings()
 	args := []string{"acp", "--disable-telemetry"}
 	// O gemini-dir isola a credencial do agy no DATA_DIR (volume persistido
 	// do VansGo) em vez do HOME do usuário do container: o su-exec do
@@ -306,6 +397,10 @@ func (p *acpProcess) handleUpdate(sessionID string, raw json.RawMessage) {
 		Title  string `json:"title"`
 		Kind   string `json:"kind"`
 		Status string `json:"status"`
+		// Tool call: o id e o input bruto são necessários pra tradução
+		// one-way (session/cancel + tool_calls OpenAI).
+		ToolCallID string         `json:"toolCallId"`
+		RawInput   map[string]any `json:"rawInput"`
 	}
 	if json.Unmarshal(raw, &update) != nil {
 		return
@@ -322,10 +417,30 @@ func (p *acpProcess) handleUpdate(sessionID string, raw json.RawMessage) {
 			session.usage = usage
 		}
 	case "tool_call", "tool_call_update":
-		session.tools = append(session.tools, map[string]any{
+		entry := map[string]any{
 			"title": firstNonEmptyString(update.Title, update.Kind, "tool"),
 			"kind":  update.Kind, "status": firstNonEmptyString(update.Status, "started"),
-		})
+		}
+		if update.ToolCallID != "" {
+			entry["toolCallId"] = update.ToolCallID
+		}
+		if len(update.RawInput) > 0 {
+			entry["rawInput"] = update.RawInput
+		}
+		session.tools = append(session.tools, entry)
+		if update.ToolCallID != "" {
+			if session.toolCalls == nil {
+				session.toolCalls = map[string]map[string]any{}
+			}
+			latest, ok := session.toolCalls[update.ToolCallID]
+			if !ok {
+				latest = map[string]any{}
+				session.toolCalls[update.ToolCallID] = latest
+			}
+			for key, value := range entry {
+				latest[key] = value
+			}
+		}
 	}
 	callbacks := session.callbacks
 	text := ""
@@ -447,6 +562,16 @@ func (p *acpProcess) failAll(err error) {
 	}
 }
 
+// isDead reporta se o processo já encerrou (EOF no stdout, falha no boot).
+func (p *acpProcess) isDead() bool {
+	select {
+	case <-p.dead:
+		return true
+	default:
+		return false
+	}
+}
+
 // Close encerra o processo (SIGKILL no pid; o readLoop detecta o EOF e
 // fecha o canal dead, rejeitando os pending).
 func (p *acpProcess) Close() {
@@ -511,6 +636,10 @@ func (p *acpProcess) newSession(ctx context.Context, cwd string) (*acpSessionInf
 		info.ModelIDs = append(info.ModelIDs, m.ModelID)
 		info.Models = append(info.Models, acpModelEntry{ID: m.ModelID, Name: firstNonEmptyString(m.Name, m.DisplayName), Current: m.ModelID == info.CurrentModel})
 	}
+	p.mu.Lock()
+	p.currentModel = info.CurrentModel
+	p.modelCatalog = info.ModelIDs
+	p.mu.Unlock()
 	return info, nil
 }
 
@@ -519,7 +648,28 @@ func (p *acpProcess) setModel(ctx context.Context, sessionID, modelID string) er
 	modelCtx, cancel := context.WithTimeout(ctx, acpSetModelTimeout)
 	defer cancel()
 	_, err := p.request(modelCtx, "session/set_model", map[string]any{"sessionId": sessionID, "modelId": modelID})
+	if err == nil {
+		p.mu.Lock()
+		p.currentModel = modelID
+		p.mu.Unlock()
+	}
 	return err
+}
+
+// pooledCurrentModel devolve o modelo corrente da última sessão do processo
+// (sessões em pool não repetem session/new; o cliente normalmente manda o
+// mesmo model, e o setModel condicional usa isso pra não reenviar).
+func (p *acpProcess) pooledCurrentModel() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.currentModel
+}
+
+// pooledCatalog devolve o catálogo de modelos cacheado no processo.
+func (p *acpProcess) pooledCatalog() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.modelCatalog
 }
 
 // acpTurnCallbacks recebe os eventos do turn conforme chegam (streaming real).
@@ -530,8 +680,9 @@ type acpTurnCallbacks struct {
 	OnDenied func(title string)
 }
 
-// prompt executa um turn: registra a sessão, envia o texto e aguarda o
-// resultado, enquanto as notificações preenchem o acpSession.
+// prompt executa um turn: registra a sessão, envia o texto fatiado em
+// ContentBlocks (cada bloco < acpBlockMax) e aguarda o resultado, enquanto as
+// notificações preenchem o acpSession.
 func (p *acpProcess) prompt(ctx context.Context, sessionID, text string, callbacks *acpTurnCallbacks) (*acpSession, json.RawMessage, error) {
 	session := &acpSession{callbacks: callbacks}
 	p.mu.Lock()
@@ -544,7 +695,7 @@ func (p *acpProcess) prompt(ctx context.Context, sessionID, text string, callbac
 	}()
 	raw, err := p.request(ctx, "session/prompt", map[string]any{
 		"sessionId": sessionID,
-		"prompt":    []any{map[string]any{"type": "text", "text": text}},
+		"prompt":    acpBlocksFor(text),
 	})
 	if err != nil {
 		return session, nil, err
@@ -552,9 +703,232 @@ func (p *acpProcess) prompt(ctx context.Context, sessionID, text string, callbac
 	return session, raw, nil
 }
 
+// cancelTurn aborta o turn em curso (session/cancel). O agy encerra o
+// processamento e responde o session/prompt pendente com stopReason
+// "cancelled"; é o mecanismo da tradução one-way de tool call: o gateway
+// devolve a call pro cliente OpenAI executar, e o turno do agy não continua.
+func (p *acpProcess) cancelTurn(sessionID string) {
+	_ = p.write(map[string]any{"jsonrpc": "2.0", "method": "session/cancel", "params": map[string]any{"sessionId": sessionID}})
+}
+
 // closeSession fecha a sessão no agy (best-effort).
 func (p *acpProcess) closeSession(ctx context.Context, sessionID string) {
 	closeCtx, cancel := context.WithTimeout(ctx, acpCloseTimeout)
 	defer cancel()
 	_, _ = p.request(closeCtx, "session/close", map[string]any{"sessionId": sessionID})
+}
+
+// acpBlocksFor fatia o texto do turn em ContentBlocks de no máximo acpBlockMax
+// bytes. O ACP aceita um array de blocos por prompt e o agy trunca qualquer
+// bloco individual acima de 64 KiB — fatiar preserva o conteúdo integral.
+func acpBlocksFor(text string) []any {
+	if text == "" {
+		return nil
+	}
+	if len(text) <= acpBlockMax {
+		return []any{map[string]any{"type": "text", "text": text}}
+	}
+	var blocks []any
+	for _, part := range acpSplitBytes(text, acpBlockMax) {
+		blocks = append(blocks, map[string]any{"type": "text", "text": part})
+	}
+	return blocks
+}
+
+// acpSplitBytes quebra s em pedaços de até limit bytes sem cortar rune no
+// meio (recua sobre bytes de continuação UTF-8).
+func acpSplitBytes(s string, limit int) []string {
+	if limit <= 0 {
+		return []string{s}
+	}
+	var parts []string
+	for len(s) > limit {
+		cut := limit
+		for cut > 0 && s[cut]&0xC0 == 0x80 {
+			cut--
+		}
+		if cut == 0 {
+			cut = limit
+		}
+		parts = append(parts, s[:cut])
+		s = s[cut:]
+	}
+	if len(s) > 0 {
+		parts = append(parts, s)
+	}
+	return parts
+}
+
+// Pool de sessões ACP. A sessão do agy guarda o histórico do lado dele
+// (sincronizado com a nuvem na inferência): reusar sessionId e enviar só o
+// delta elimina o reenvio do histórico inteiro a cada turno — é o que
+// resolve o truncamento na raiz para conversas longas. A chave é a âncora do
+// thread: hash da primeira mensagem user, estável conforme o histórico
+// cresce; um prompt isolado não interfere.
+//
+// O processo ACP também vive no pool (não é 1 processo por request): boot do
+// agy carrega language server e catálogo, e o overhead por request somia.
+//
+// knownLen marca o tamanho do array de messages que o agy já conhece. O put
+// grava len(messages)+1: os clientes do gateway são append-only (o array do
+// request N+1 é o do N com a resposta do assistant — e o eventual tool
+// result — adicionados no fim), então messages[:knownLen-1] no request
+// seguinte é exatamente o array recebido aqui. prefixHash (hash desse array
+// inteiro) é a verificação: se divergir — cliente que reescreve o histórico,
+// truncamento local do host — a sessão é descartada e o turn segue com o
+// corpo completo, sem corromper o thread.
+
+type acpPoolEntry struct {
+	process    *acpProcess
+	sessionID  string
+	knownLen   int
+	prefixHash string
+	deadline   time.Time
+}
+
+type acpSessionPool struct {
+	mu      sync.Mutex
+	entries map[string]*acpPoolEntry
+}
+
+var acpPool = &acpSessionPool{entries: map[string]*acpPoolEntry{}}
+
+// acpPoolKey é a âncora do thread: hash SHA-256 da primeira mensagem user.
+// Ela nunca muda conforme a conversa cresce, então o mesmo thread sempre cai
+// na mesma sessão do pool.
+func acpPoolKey(body map[string]any) string {
+	messages, _ := body["messages"].([]any)
+	for _, item := range messages {
+		message, _ := item.(map[string]any)
+		if ttsString(message["role"]) == "user" {
+			encoded, _ := json.Marshal(message)
+			sum := sha256.Sum256(encoded)
+			return hex.EncodeToString(sum[:16])
+		}
+	}
+	return ""
+}
+
+// acpPrefixHash é a verificação de integridade do delta: hash do array
+// messages[:knownLen-1] — o que, segundo o pool, o agy já conhece. No put,
+// knownLen = len(messages)+1 aponta pra resposta do assistant que o cliente
+// ainda vai anexar; o hash cobre o array inteiro visto pelo agy.
+func acpPrefixHash(messages []any, knownLen int) string {
+	if knownLen-1 < 0 || knownLen-1 > len(messages) {
+		return ""
+	}
+	encoded, _ := json.Marshal(messages[:knownLen-1])
+	sum := sha256.Sum256(encoded)
+	return hex.EncodeToString(sum[:16])
+}
+
+// acpPoolTake devolve uma sessão viva do pool para a chave (TTL respeitado) e
+// a remove do pool; quem chama é responsável por devolver via acpPoolPut.
+// knownLen diz quantas mensagens do array atual o agy já conhece: o turno
+// envia só messages[knownLen-1:] (a última conhecida volta como rótulo, e o
+// system é reenviado junto — barato e mantém a instrução ativa em podas).
+func acpPoolTake(key string, messages []any) (*acpProcess, string, int, bool) {
+	if key == "" {
+		return nil, "", 0, false
+	}
+	acpPool.mu.Lock()
+	defer acpPool.mu.Unlock()
+	entry, ok := acpPool.entries[key]
+	if !ok {
+		return nil, "", 0, false
+	}
+	delete(acpPool.entries, key)
+	if time.Now().After(entry.deadline) || entry.process.isDead() {
+		entry.process.closeSession(context.Background(), entry.sessionID)
+		entry.process.Close()
+		acpPoolEvictLocked() // o fechamento abriu espaço; nada a mais
+		return nil, "", 0, false
+	}
+	if entry.knownLen-1 < 0 || entry.knownLen-1 > len(messages) || acpPrefixHash(messages, entry.knownLen) != entry.prefixHash {
+		entry.process.closeSession(context.Background(), entry.sessionID)
+		entry.process.Close()
+		return nil, "", 0, false // histórico divergiu: sessão não serve mais
+	}
+	return entry.process, entry.sessionID, entry.knownLen, true
+}
+
+// acpPoolPut devolve a sessão ao pool com TTL renovado, podando o mais
+// velho quando o pool está cheio ou acima do orçamento de processos. O
+// agy já viu len(messages) mensagens; knownLen = len(messages)+1 aponta pra
+// próxima resposta do assistant, que o cliente vai acrescentar ao array.
+func acpPoolPut(key string, process *acpProcess, sessionID string, messages []any) {
+	if key == "" || process.isDead() {
+		process.Close()
+		return
+	}
+	knownLen := len(messages) + 1
+	acpPool.mu.Lock()
+	defer acpPool.mu.Unlock()
+	if old, ok := acpPool.entries[key]; ok {
+		old.process.closeSession(context.Background(), old.sessionID)
+		old.process.Close()
+	}
+	acpPool.entries[key] = &acpPoolEntry{
+		process:    process,
+		sessionID:  sessionID,
+		knownLen:   knownLen,
+		prefixHash: acpPrefixHash(messages, knownLen),
+		deadline:   time.Now().Add(acpPoolTTL),
+	}
+	acpPoolEvictLocked()
+}
+
+// acpPoolDrop descarta a sessão da chave (turn que falhou no meio).
+func acpPoolDrop(key string) {
+	acpPool.mu.Lock()
+	entry, ok := acpPool.entries[key]
+	delete(acpPool.entries, key)
+	acpPool.mu.Unlock()
+	if ok {
+		entry.process.closeSession(context.Background(), entry.sessionID)
+		entry.process.Close()
+	}
+}
+
+// acpPoolDrain fecha todas as sessões e processos do pool (testes e shutdown).
+func acpPoolDrain() {
+	acpPool.mu.Lock()
+	entries := acpPool.entries
+	acpPool.entries = map[string]*acpPoolEntry{}
+	acpPool.mu.Unlock()
+	for _, entry := range entries {
+		entry.process.closeSession(context.Background(), entry.sessionID)
+		entry.process.Close()
+	}
+}
+
+// acpPoolEvictLocked poda: sessões expiradas primeiro; se ainda houver mais
+// de acpPoolMaxSize, os mais velhos (deadline menor) fecham.
+func acpPoolEvictLocked() {
+	now := time.Now()
+	for key, entry := range acpPool.entries {
+		if now.After(entry.deadline) || entry.process.isDead() {
+			entry.process.closeSession(context.Background(), entry.sessionID)
+			entry.process.Close()
+			delete(acpPool.entries, key)
+		}
+	}
+	if len(acpPool.entries) <= acpPoolMaxSize {
+		return
+	}
+	type kv struct {
+		key      string
+		deadline time.Time
+		entry    *acpPoolEntry
+	}
+	ordered := make([]kv, 0, len(acpPool.entries))
+	for key, entry := range acpPool.entries {
+		ordered = append(ordered, kv{key, entry.deadline, entry})
+	}
+	sort.Slice(ordered, func(i, j int) bool { return ordered[i].deadline.Before(ordered[j].deadline) })
+	for _, item := range ordered[:len(ordered)-acpPoolMaxSize] {
+		item.entry.process.closeSession(context.Background(), item.entry.sessionID)
+		item.entry.process.Close()
+		delete(acpPool.entries, item.key)
+	}
 }
