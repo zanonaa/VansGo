@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -49,44 +50,72 @@ func (t *TranslatorSend) SendAntigravityACP(w http.ResponseWriter, r *http.Reque
 			return
 		}
 	}
-	prompt := acpPromptText(body)
-	if strings.TrimSpace(prompt) == "" {
-		fail(400, "ACP: no prompt content")
-		return
-	}
 
-	workspace, err := acpWorkspace()
-	if err != nil {
-		fail(500, err.Error())
-		return
-	}
-	process, err := startACP(r.Context())
-	if err != nil {
-		fail(502, "Antigravity ACP: "+err.Error())
-		return
-	}
-	defer process.Close()
+	// Pool de sessões: a âncora do thread é o hash da primeira mensagem
+	// user, estável conforme o histórico cresce. Com sessão viva, o turno
+	// envia só o delta (a partir de knownLen) e reaproveita processo +
+	// sessão — sem truncamento e sem o boot do agy a cada request.
+	key := acpPoolKey(body)
+	messages, _ := body["messages"].([]any)
+	knownLen := 1
 
-	session, err := process.newSession(r.Context(), workspace)
-	if err != nil {
-		fail(acpStatusFor(err), "Antigravity ACP: "+err.Error())
-		return
+	var process *acpProcess
+	var session *acpSessionInfo
+	if pooled, sessionID, pooledLen, ok := acpPoolTake(key, messages); ok {
+		process = pooled
+		session = &acpSessionInfo{SessionID: sessionID, CurrentModel: process.pooledCurrentModel()}
+		knownLen = pooledLen
+	} else {
+		var err error
+		process, err = startACP(r.Context())
+		if err != nil {
+			fail(502, "Antigravity ACP: "+err.Error())
+			return
+		}
+		workspace, err := acpWorkspace()
+		if err != nil {
+			process.Close()
+			fail(500, err.Error())
+			return
+		}
+		session, err = process.newSession(r.Context(), workspace)
+		if err != nil {
+			process.Close()
+			fail(acpStatusFor(err), "Antigravity ACP: "+err.Error())
+			return
+		}
 	}
-	defer process.closeSession(context.WithoutCancel(r.Context()), session.SessionID)
+	// Em caso de falha no meio do turno, a sessão não volta pro pool
+	// (histórico do agy pode ter mudado); caller de sucesso chama acpPoolPut.
+	dropOnExit := true
+	defer func() {
+		if dropOnExit {
+			acpPoolDrop(key)
+			process.closeSession(context.WithoutCancel(r.Context()), session.SessionID)
+			process.Close()
+		}
+	}()
+
 	// Modelos "auto/<família>" (auto/sonnet, auto/neon…) são resolvidos contra
 	// o catálogo real da conta: o melhor nível disponível na ordem
 	// high → medium → low (xhigh só se for o único da família). Assim o
 	// cliente pede a família e o gateway acompanha o que a conta tem — sem
 	// 400 quando um nível não existe no plano.
+	// Sessão nova traz o catálogo no session/new; sessão em pool usa o
+	// cacheado no processo (mesmo agy, mesmo conta).
+	ids := session.ModelIDs
+	if len(ids) == 0 {
+		ids = process.pooledCatalog()
+	}
 	if strings.HasPrefix(model, "auto/") {
-		resolved, ok := acpResolveAuto(session.ModelIDs, strings.TrimPrefix(model, "auto/"))
+		resolved, ok := acpResolveAuto(ids, strings.TrimPrefix(model, "auto/"))
 		if !ok {
 			fail(400, fmt.Sprintf("ACP: no model of family %q is available on this Antigravity account", strings.TrimPrefix(model, "auto/")))
 			return
 		}
 		model = resolved
 	}
-	if len(session.ModelIDs) > 0 && !containsString(session.ModelIDs, model) {
+	if len(ids) > 0 && !containsString(ids, model) {
 		fail(400, fmt.Sprintf("ACP: unknown model %q for Antigravity", model))
 		return
 	}
@@ -138,12 +167,75 @@ func (t *TranslatorSend) SendAntigravityACP(w http.ResponseWriter, r *http.Reque
 			}
 		}
 	}
+	// Em modo tools o texto do agente pode terminar num fence ```tool_call```
+	// que só fecha no fim do turno; segurar a cauda a partir da última crase
+	// impede vazar JSON cru pro stream. Sem tools, tudo flui sem espera.
+	toolsMode := false
+	if tools, ok := body["tools"].([]any); ok && len(tools) > 0 {
+		toolsMode = true
+	}
+	var streamGuard string
 	callbacks := &acpTurnCallbacks{OnChunk: func(text string) {
-		emit(map[string]any{"content": text}, nil)
+		if !toolsMode || !stream {
+			emit(map[string]any{"content": text}, nil)
+			return
+		}
+		streamGuard += text
+		if cut := strings.LastIndex(streamGuard, "`"); cut >= 0 {
+			hold := streamGuard[cut:]
+			streamGuard = streamGuard[:cut]
+			if streamGuard != "" {
+				emit(map[string]any{"content": streamGuard}, nil)
+			}
+			streamGuard = hold
+			return
+		}
+		emit(map[string]any{"content": streamGuard}, nil)
+		streamGuard = ""
 	}}
 
 	turnCtx, cancelTurn := context.WithTimeout(r.Context(), acpTurnTimeout())
 	defer cancelTurn()
+
+	// Delta do turno: com sessão em pool, knownLen é o índice da primeira
+	// mensagem que o agy ainda não viu. O system é reenviado junto (barato e
+	// mantém a instrução ativa em qualquer poda do agy); a resposta do
+	// assistant que o cliente anexou fica em knownLen-1 e NÃO é reenviada —
+	// o agy conhece a própria resposta (ela vive na sessão). Janela vazia
+	// (request de continuação) ou sessão nova recebem o corpo completo.
+	var window []any
+	if knownLen > 1 {
+		for _, item := range messages {
+			message, _ := item.(map[string]any)
+			if role := ttsString(message["role"]); role == "system" || role == "developer" {
+				window = append(window, item)
+			}
+		}
+		start := knownLen
+		if start > len(messages) {
+			start = len(messages)
+		}
+		window = append(window, messages[start:]...)
+	}
+	prompt := acpPromptText(body)
+	if len(window) > 0 {
+		if delta := acpPromptText(map[string]any{"messages": window}); strings.TrimSpace(delta) != "" {
+			prompt = delta
+		}
+	}
+
+	// function calling: com tools definidas, o agente é instruído a emitir
+	// um bloco ```tool_call``` JSON em vez de agir por conta própria; o
+	// gateway traduz o bloco em tool_calls OpenAI (one-way).
+	if tools, ok := body["tools"].([]any); ok && len(tools) > 0 {
+		prompt = acpToolProtocolHeader(tools) + prompt
+	}
+
+	if strings.TrimSpace(prompt) == "" {
+		fail(400, "ACP: no prompt content")
+		return
+	}
+
 	result, raw, err := process.prompt(turnCtx, session.SessionID, prompt, callbacks)
 	if err != nil {
 		if stream && conversion != nil {
@@ -153,9 +245,25 @@ func (t *TranslatorSend) SendAntigravityACP(w http.ResponseWriter, r *http.Reque
 		fail(acpStatusFor(err), "Antigravity ACP: "+err.Error())
 		return
 	}
+	// Tradução one-way: o agente pediu ferramenta → devolve tool_calls pro
+	// cliente executar; o resultado volta como mensagem tool no request
+	// seguinte (loop padrão de agentes). O texto limpo substitui o bruto
+	// (o bloco não é conteúdo). Em stream+tools o streamGuard segura a cauda
+	// a partir da última crase — o fence pode fechar só no fim do turno —
+	// então ele volta pro texto ANTES do split pra ser detectado.
 	text, _, _, denied := result.snapshot()
 	if denied > 0 {
 		slog.Warn("antigravity ACP: permissões negadas no turn", "count", denied, "model", model)
+	}
+	if toolsMode && stream && streamGuard != "" {
+		text += streamGuard
+		streamGuard = ""
+	}
+	clean, toolChoices := acpToolCallSplit(text)
+	if len(toolChoices) > 0 {
+		// O agy ainda está no turno; cancela pra ele parar de gerar.
+		process.cancelTurn(session.SessionID)
+		clean = ""
 	}
 	var promptResult struct {
 		StopReason string         `json:"stopReason"`
@@ -164,7 +272,7 @@ func (t *TranslatorSend) SendAntigravityACP(w http.ResponseWriter, r *http.Reque
 	_ = json.Unmarshal(raw, &promptResult)
 	usage := acpUsage(promptResult.Usage)
 	if u, ok := r.Context().Value(usageContextKey{}).(*requestUsage); ok && u != nil {
-		u.contentChars += len([]rune(text))
+		u.contentChars += len([]rune(clean))
 		u.succeeded = true
 		// No caminho ACP não há usageTransport/observe (sem HTTP), então
 		// tokens pode ainda ser nil aqui; aloca como applyEstimatedUsage faz.
@@ -174,6 +282,41 @@ func (t *TranslatorSend) SendAntigravityACP(w http.ResponseWriter, r *http.Reque
 		for key, value := range usage {
 			u.tokens[key] = value
 		}
+	}
+
+	if len(toolChoices) > 0 {
+		// Caminho único: chunks openai via emit — direto no w (openai) ou no
+		// sink da conversão (claude/responses já traduzem deltas tool_calls).
+		finish := "tool_calls"
+		if stream {
+			for _, call := range toolChoices {
+				emit(map[string]any{"tool_calls": []any{call}}, nil)
+			}
+			emit(map[string]any{}, finish)
+			write("data: [DONE]\n\n")
+			if conversion != nil {
+				conversion.finish()
+			}
+			return
+		}
+		completion := map[string]any{
+			"id":      id,
+			"object":  "chat.completion",
+			"created": time.Now().Unix(),
+			"model":   model,
+			"choices": []any{map[string]any{"index": 0, "message": map[string]any{"role": "assistant", "content": nil, "tool_calls": toolChoices}, "finish_reason": finish}},
+			"usage":   usage,
+		}
+		if source != "openai" {
+			converted, err := convertChatResponse(completion, "openai", source, model)
+			if err != nil {
+				fail(502, err.Error())
+				return
+			}
+			completion = converted
+		}
+		nodeReply(w, 200, completion)
+		return
 	}
 
 	if stream {
@@ -189,7 +332,7 @@ func (t *TranslatorSend) SendAntigravityACP(w http.ResponseWriter, r *http.Reque
 		}
 		return
 	}
-	message := map[string]any{"role": "assistant", "content": text}
+	message := map[string]any{"role": "assistant", "content": clean}
 	completion := map[string]any{
 		"id":      id,
 		"object":  "chat.completion",
@@ -207,6 +350,13 @@ func (t *TranslatorSend) SendAntigravityACP(w http.ResponseWriter, r *http.Reque
 		completion = converted
 	}
 	nodeReply(w, 200, completion)
+	// Turno completo: sessão volta pro pool pro próximo delta. O agy já viu
+	// len(messages); knownLen = len+1 aponta pra resposta do assistant que o
+	// cliente vai acrescentar. No caminho de tool call o handler retorna
+	// antes daqui: o turno foi cancelado e o dropOnExit descarta a sessão
+	// (o hash do prefixo divergiria — o thread segue noutra sessão).
+	acpPoolPut(key, process, session.SessionID, messages)
+	dropOnExit = false
 }
 
 // acpTurnTimeout é o teto de um turn ACP. O gateway não tem WriteTimeout
@@ -339,6 +489,95 @@ func acpRoleLabel(role string) string {
 		return strings.Title(role)
 	}
 }
+
+// acpToolProtocolHeader instrui o agente a agir como decisor de tool call: em
+// vez de executar nada (o gateway nega toda permissão), ele responde o turno
+// com blocos ```tool_call``` contendo um JSON {"name","arguments"} por
+// chamada. O gateway traduz os blocos em tool_calls OpenAI (one-way) e o
+// cliente executa; o resultado volta como mensagem user no request seguinte.
+func acpToolProtocolHeader(tools []any) string {
+	encoded, err := json.Marshal(tools)
+	if err != nil || len(tools) == 0 {
+		return ""
+	}
+	var builder strings.Builder
+	builder.WriteString("[Tool protocol]\n")
+	builder.WriteString("You are the decision engine behind a function-calling client. You cannot execute anything: every tool run is denied.\n")
+	builder.WriteString("To call a tool, end your turn with one fenced block per call, exactly:\n")
+	builder.WriteString("```tool_call\n{\"name\": \"<tool name>\", \"arguments\": {<json arguments>}}\n```\n")
+	builder.WriteString("Rules: use only the tools listed below; arguments must be valid JSON matching the parameters schema; make all independent calls in the same turn; if no tool fits, answer in plain text.\n")
+	builder.WriteString("Available tools (OpenAI format):\n")
+	builder.WriteString(string(encoded))
+	builder.WriteString("\n\n")
+	return builder.String()
+}
+
+// acpToolCallSplit separa o texto do agente em (texto limpo, tool calls):
+// blocos de código ```tool_call``` com um JSON {"name","arguments"} cada
+// (arguments também aceita string JSON). Os blocos casados são removidos do
+// texto de retorno; blocos que não parseiam ficam (texto comum do agente).
+// As calls viram tool_calls OpenAI com id "call_acp-…".
+func acpToolCallSplit(text string) (string, []map[string]any) {
+	matches := acpToolCallBlockRe.FindAllStringSubmatchIndex(text, -1)
+	if len(matches) == 0 {
+		return text, nil
+	}
+	var calls []map[string]any
+	var cuts [][]int
+	seen := 0
+	for _, m := range matches {
+		payload := strings.TrimSpace(text[m[2]:m[3]])
+		if payload == "" {
+			continue
+		}
+		var parsed struct {
+			Name      string          `json:"name"`
+			Arguments json.RawMessage `json:"arguments"`
+		}
+		if json.Unmarshal([]byte(payload), &parsed) != nil || parsed.Name == "" {
+			continue
+		}
+		seen++
+		calls = append(calls, map[string]any{
+			"id":   fmt.Sprintf("call_acp-%d-%d", time.Now().UnixNano(), seen),
+			"type": "function",
+			"function": map[string]any{
+				"name":      parsed.Name,
+				"arguments": acpToolArguments(string(parsed.Arguments)),
+			},
+		})
+		cuts = append(cuts, []int{m[0], m[1]})
+	}
+	for i := len(cuts) - 1; i >= 0; i-- {
+		text = text[:cuts[i][0]] + text[cuts[i][1]:]
+	}
+	return strings.TrimSpace(text), calls
+}
+
+// acpToolArguments normaliza os argumentos do bloco pra string JSON: objeto
+// vira JSON compacto, texto livre vira string JSON, vazio vira "{}".
+func acpToolArguments(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "{}"
+	}
+	var value any
+	if json.Unmarshal([]byte(raw), &value) != nil {
+		encoded, err := json.Marshal(raw)
+		if err != nil {
+			return "{}"
+		}
+		return string(encoded)
+	}
+	if encoded, err := json.Marshal(value); err == nil {
+		return string(encoded)
+	}
+	return raw
+}
+
+// acpToolCallBlockRe casa blocos ```tool_call\n{...}``` (fence de 3+ crases,
+// tolera info string extra e JSON com chaves aninhadas).
+var acpToolCallBlockRe = regexp.MustCompile("(?s)`{3,}\\s*tool_call[^`\\n]*\\n(.*?)`{3,}")
 
 // acpContentText achata content (string ou partes OpenAI) em texto; imagens
 // são ignoradas porque o turn é só texto.
