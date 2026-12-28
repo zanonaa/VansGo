@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"net/url"
@@ -59,75 +60,121 @@ func defaultGLMName(value any) bool {
 	s := strings.ToLower(strings.TrimSpace(jsString(value)))
 	return s == "default" || strings.Contains(s, "默认机构") || strings.Contains(s, "默认项目")
 }
+// glmLocation resolves the organization/project for the coding plan. The
+// official ZCode CLI uses personalProjectSelection:"default" (no projectType
+// filter) and prefers "默认机构"/"默认项目"/"default"; filter out team projects
+// only as a fallback when no personal location is available.
 func glmLocation(info any) (string, string) {
 	root, _ := info.(map[string]any)
 	orgs, _ := root["organizations"].([]any)
 	type candidate struct {
 		org      map[string]any
-		projects []map[string]any
+		projects []any
 	}
 	candidates := []candidate{}
 	for _, raw := range orgs {
 		org, _ := raw.(map[string]any)
 		projects, _ := org["projects"].([]any)
-		eligible := []map[string]any{}
-		for _, raw := range projects {
-			project, _ := raw.(map[string]any)
-			kind := project["projectType"]
-			if kind != nil && strings.TrimSpace(jsString(kind)) == "2" {
-				continue
-			}
-			eligible = append(eligible, project)
-		}
-		if nodeTruthy(org["organizationId"]) && len(eligible) > 0 {
-			candidates = append(candidates, candidate{org, eligible})
+		if nodeTruthy(org["organizationId"]) && len(projects) > 0 {
+			candidates = append(candidates, candidate{org, projects})
 		}
 	}
 	if len(candidates) == 0 {
 		return "", ""
 	}
-	selected := candidates[0]
-	for _, c := range candidates {
-		if defaultGLMName(c.org["organizationName"]) {
-			selected = c
-			break
+	selectLocation := func(nonTeamOnly bool) (string, string) {
+		eligible := []candidate{}
+		for _, c := range candidates {
+			projects := c.projects
+			if nonTeamOnly {
+				filtered := []any{}
+				for _, raw := range projects {
+					project, _ := raw.(map[string]any)
+					if kind := project["projectType"]; kind != nil && strings.TrimSpace(jsString(kind)) == "2" {
+						continue
+					}
+					filtered = append(filtered, raw)
+				}
+				if len(filtered) == 0 {
+					continue
+				}
+				projects = filtered
+			}
+			eligible = append(eligible, candidate{c.org, projects})
 		}
-	}
-	project := selected.projects[0]
-	for _, p := range selected.projects {
-		if defaultGLMName(p["projectName"]) {
-			project = p
-			break
+		if len(eligible) == 0 {
+			return "", ""
 		}
+		selected := eligible[0]
+		for _, c := range eligible {
+			if defaultGLMName(c.org["organizationName"]) {
+				selected = c
+				break
+			}
+		}
+		var project map[string]any
+		for _, raw := range selected.projects {
+			p, _ := raw.(map[string]any)
+			if nodeTruthy(p["projectId"]) {
+				project = p
+				break
+			}
+		}
+		for _, raw := range selected.projects {
+			p, _ := raw.(map[string]any)
+			if nodeTruthy(p["projectId"]) && defaultGLMName(p["projectName"]) {
+				project = p
+				break
+			}
+		}
+		if project == nil {
+			return "", ""
+		}
+		return jsString(selected.org["organizationId"]), jsString(project["projectId"])
 	}
-	if !nodeTruthy(project["projectId"]) {
-		return "", ""
+	org, project := selectLocation(false)
+	if org == "" || project == "" {
+		org, project = selectLocation(true)
 	}
-	return jsString(selected.org["organizationId"]), jsString(project["projectId"])
+	return org, project
 }
-func (h *OAuthEngine) glmPlanKey(ctx context.Context, c *providers.OAuthConfig, access string) (string, string, error) {
+// glmPlanKey troca o token OAuth da ZCode pelo business token e emite a
+// credencial de coding plan, espelhando apps/zcode-cli + project-access-token-client
+// do repositório zai-org/ZCode:
+//   - customerInfo exige o business token cru (sem "Bearer ");
+//   - a chave "zcode-api-key" é criada com usageScene=1 (CODING_PLAN);
+//   - a credencial de inferência é um PAT curto emitido por
+//     POST .../api_keys/{apiKey}/access_tokens (não mais /api_keys/copy).
+func (h *OAuthEngine) glmPlanKey(ctx context.Context, c *providers.OAuthConfig, access string) (string, string, map[string]any, error) {
 	login, err := h.glmBusiness(ctx, "POST", c.BusinessLoginURL, map[string]string{"Content-Type": "application/json"}, map[string]string{"token": access}, "Z.ai business login")
 	if err != nil {
-		return "", "", err
+		return "", "", nil, err
 	}
 	credentials, _ := login.(map[string]any)
 	token := firstNonEmptyString(credentials["access_token"], credentials["accessToken"])
 	if token == "" {
-		return "", "", failText("Z.ai business login response is missing access_token")
+		return "", "", nil, failText("Z.ai business login response is missing access_token")
 	}
-	headers := map[string]string{"Authorization": "Bearer " + token, "Content-Type": "application/json"}
-	customer, err := h.glmBusiness(ctx, "GET", c.APIBaseURL+"/api/biz/customer/getCustomerInfo", headers, nil, "customer info")
+	// customerInfo requer o token cru; mantemos o fallback Bearer para
+	// instalações antigas que ainda aceitam esse formato.
+	customerHeaders := map[string]string{"Authorization": token, "Content-Type": "application/json"}
+	customer, err := h.glmBusiness(ctx, "GET", c.APIBaseURL+"/api/biz/customer/getCustomerInfo", customerHeaders, nil, "customer info")
 	if err != nil {
-		return "", "", err
+		customerHeaders["Authorization"] = "Bearer " + token
+		customer, err = h.glmBusiness(ctx, "GET", c.APIBaseURL+"/api/biz/customer/getCustomerInfo", customerHeaders, nil, "customer info")
+		if err != nil {
+			return "", "", nil, err
+		}
 	}
 	org, project := glmLocation(customer)
 	if org == "" || project == "" {
-		return "", "", failText("Unable to resolve Z.ai organization and project for the coding plan")
+		return "", "", nil, failText("Unable to resolve Z.ai organization and project for the coding plan")
 	}
+	keyHeaders := map[string]string{"Authorization": "Bearer " + token, "Content-Type": "application/json"}
 	listURL := c.APIBaseURL + "/api/biz/v1/organization/" + url.PathEscape(org) + "/projects/" + url.PathEscape(project) + "/api_keys"
-	keys, err := h.glmBusiness(ctx, "GET", listURL, headers, nil, "api keys")
+	keys, err := h.glmBusiness(ctx, "GET", listURL, keyHeaders, nil, "api keys")
 	if err != nil {
-		return "", "", err
+		return "", "", nil, err
 	}
 	var entry map[string]any
 	if list, ok := keys.([]any); ok {
@@ -140,27 +187,112 @@ func (h *OAuthEngine) glmPlanKey(ctx context.Context, c *providers.OAuthConfig, 
 		}
 	}
 	if entry == nil {
-		created, err := h.glmBusiness(ctx, "POST", listURL, headers, map[string]string{"name": c.PlanAPIKeyName}, "api key create")
+		created, err := h.glmBusiness(ctx, "POST", listURL, keyHeaders, map[string]any{
+			"name":       c.PlanAPIKeyName,
+			"usageScene": 1,
+		}, "api key create")
 		if err != nil {
-			return "", "", err
+			return "", "", nil, err
 		}
 		entry, _ = created.(map[string]any)
 	}
 	key := firstNonEmptyString(entry["apiKey"])
 	if key == "" {
-		return "", "", failText("Z.ai api_keys response is missing apiKey")
+		return "", "", nil, failText("Z.ai api_keys response is missing apiKey")
 	}
-	copied, err := h.glmBusiness(ctx, "GET", listURL+"/copy/"+url.PathEscape(key), headers, nil, "api key copy")
+	location := map[string]any{
+		"organizationId":   org,
+		"projectId":        project,
+		"apiKeyId":         key,
+		"zaiBusinessToken": token,
+	}
+	// PAT (Project Access Token) é a credencial usada pelo ZCode atual; o
+	// /api_keys/copy permanece apenas como compatibilidade com contas antigas.
+	issued, patErr := h.glmBusiness(ctx, "POST", listURL+"/"+url.PathEscape(key)+"/access_tokens", keyHeaders,
+		map[string]string{"clientType": "zcode", "clientVersion": "0.41.0"}, "project access token")
+	if patErr == nil {
+		issuedData, _ := issued.(map[string]any)
+		if pat := firstNonEmptyString(issuedData["accessToken"], issuedData["access_token"]); pat != "" {
+			if seconds, ok := issuedData["expiresIn"].(float64); ok && seconds > 0 {
+				location["tokenExpiresIn"] = seconds
+			}
+			return pat, token, location, nil
+		}
+	}
+	copied, err := h.glmBusiness(ctx, "GET", listURL+"/copy/"+url.PathEscape(key), keyHeaders, nil, "api key copy")
 	if err != nil {
-		return "", "", err
+		if patErr != nil {
+			return "", "", nil, patErr
+		}
+		return "", "", nil, err
 	}
 	secret, _ := copied.(map[string]any)
 	secretKey := firstNonEmptyString(secret["secretKey"])
 	if secretKey == "" {
-		return "", "", failText("Z.ai api key copy response is missing secretKey")
+		return "", "", nil, failText("Z.ai api key copy response is missing secretKey")
 	}
-	return key + "." + secretKey, token, nil
+	return key + "." + secretKey, token, location, nil
 }
+// glmAPIBaseURL é a origem de gestão da Z.ai; variável para testes herméticos.
+var glmAPIBaseURL = "https://api.z.ai"
+
+// glmProjectAccessTokenPatch renova o PAT de coding plan da Z.ai usando o
+// business token persistido (sem refresh grant), como o ZCode CLI faz a cada
+// sessão. Chamado tanto pelo scheduler proativo quanto pelo refresh reativo.
+func glmProjectAccessTokenPatch(ctx context.Context, base *http.Client, connection map[string]any, lookup connectionPoolLookup) (map[string]any, error) {
+	metadata, _ := connection["providerSpecificData"].(map[string]any)
+	business := firstNonEmptyString(metadata["zaiBusinessToken"])
+	org := firstNonEmptyString(metadata["organizationId"])
+	project := firstNonEmptyString(metadata["projectId"])
+	key := firstNonEmptyString(metadata["apiKeyId"])
+	if business == "" || org == "" || project == "" || key == "" {
+		return nil, nil
+	}
+	target := glmAPIBaseURL + "/api/biz/v1/organization/" + url.PathEscape(org) + "/projects/" + url.PathEscape(project) + "/api_keys/" + url.PathEscape(key) + "/access_tokens"
+	payload := strings.NewReader(`{"clientType":"zcode","clientVersion":"0.41.0"}`)
+	request, err := http.NewRequestWithContext(ctx, "POST", target, payload)
+	if err != nil {
+		return nil, err
+	}
+	request.Header.Set("Authorization", "Bearer "+business)
+	request.Header.Set("Content-Type", "application/json")
+	client, relay, cleanup, err := connectionHTTP(ctx, metadata, lookup, base)
+	if err != nil {
+		return nil, err
+	}
+	defer cleanup()
+	if err := rewriteConnectionRelay(request, relay); err != nil {
+		return nil, err
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		return nil, err
+	}
+	defer response.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+	if err != nil {
+		return nil, err
+	}
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		return nil, failMessage("Z.ai project access token refresh failed", raw)
+	}
+	var envelope map[string]any
+	_ = json.Unmarshal(raw, &envelope)
+	if !glmSuccess(envelope["code"]) || envelope["success"] == false {
+		return nil, failText(firstNonEmptyString(envelope["msg"]))
+	}
+	data, _ := envelope["data"].(map[string]any)
+	pat := firstNonEmptyString(data["accessToken"], data["access_token"])
+	if pat == "" {
+		return nil, failText("Z.ai project access token response is missing accessToken")
+	}
+	patch := map[string]any{"accessToken": pat}
+	if seconds, ok := data["expiresIn"].(float64); ok && seconds > 0 {
+		patch["expiresAt"] = time.Now().Add(time.Duration(seconds * float64(time.Second))).UTC().Format(time.RFC3339Nano)
+	}
+	return patch, nil
+}
+
 func (h *OAuthEngine) glmDevice(w http.ResponseWriter, r *http.Request) {
 	fail := func(err error) { nodeReply(w, 500, map[string]string{"error": err.Error()}) }
 	c := h.config("glm")
@@ -259,6 +391,10 @@ func (h *OAuthEngine) glmPoll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if status < 200 || status >= 300 {
+		if status == 400 || status == 401 {
+			replyError("expired_token", "ZCode authorization expired — please restart the login flow", false)
+			return
+		}
 		replyError("access_denied", fmt.Sprintf("ZCode poll failed (HTTP %d)", status), false)
 		return
 	}
@@ -267,7 +403,12 @@ func (h *OAuthEngine) glmPoll(w http.ResponseWriter, r *http.Request) {
 		if desc == "" {
 			desc = "ZCode poll failed"
 		}
-		replyError("access_denied", desc, false)
+		code := "access_denied"
+		if codeValue, ok := payload["code"].(float64); ok && codeValue == 3004 {
+			code = "expired_token"
+			desc = "ZCode authorization expired — please restart the login flow"
+		}
+		replyError(code, desc, false)
 		return
 	}
 	data, _ := payload["data"].(map[string]any)
@@ -295,7 +436,7 @@ func (h *OAuthEngine) glmPoll(w http.ResponseWriter, r *http.Request) {
 		replyError("access_denied", "ZCode poll response missing access token", false)
 		return
 	}
-	key, business, err := h.glmPlanKey(r.Context(), c, access)
+	key, _, location, err := h.glmPlanKey(r.Context(), c, access)
 	if err != nil {
 		nodeReply(w, 500, map[string]string{"error": err.Error()})
 		return
@@ -310,13 +451,17 @@ func (h *OAuthEngine) glmPoll(w http.ResponseWriter, r *http.Request) {
 	if nodeTruthy(data["token"]) {
 		specific["zcodeJwtToken"] = data["token"]
 	}
-	if business != "" {
-		specific["zaiBusinessToken"] = business
+	for name, value := range location {
+		specific[name] = value
 	}
 	if refresh := firstNonEmptyString(providerData["refresh_token"], providerData["refreshToken"], data["refresh_token"], data["refreshToken"]); refresh != "" {
 		specific["zaiRefreshToken"] = refresh
 	}
 	mapped := map[string]any{"provider": "glm", "authType": "oauth", "accessToken": key, "refreshToken": nil, "email": nil, "expiresAt": nil, "testStatus": "active", "providerSpecificData": specific}
+	if seconds, ok := location["tokenExpiresIn"].(float64); ok && seconds > 0 {
+		mapped["expiresAt"] = time.Now().Add(time.Duration(seconds * float64(time.Second))).UTC().Format(time.RFC3339Nano)
+		delete(specific, "tokenExpiresIn")
+	}
 	if nodeTruthy(user["email"]) {
 		mapped["email"] = user["email"]
 	}

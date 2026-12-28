@@ -17,6 +17,7 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
   const [isDeviceCode, setIsDeviceCode] = useState(false);
   const [deviceData, setDeviceData] = useState(null);
   const [polling, setPolling] = useState(false);
+  const [glmManualOpen, setGlmManualOpen] = useState(false);
   const popupRef = useRef(null);
   const pollingAbortRef = useRef(false);
   const openedRef = useRef(false);
@@ -161,6 +162,59 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
     setStep("error");
     setPolling(false);
   }, [provider]);
+
+  // ZCode CLI OAuth: o callback https://zcode.z.ai/api/v1/oauth/cli/callback/zai?code=...&state=...
+  // é consumido pelo próprio Z.ai e ligado ao flow_id pelo state; o cliente
+  // conclui consultando /api/oauth/glm/poll com o poll token do init. Este
+  // helper permite colar o link do navegador (ou conferir a autorização) sem
+  // depender apenas do polling automático.
+  const checkGlmAuthorization = useCallback(async (pastedUrl) => {
+    const flowId = flowIdRef.current;
+    setError(null);
+    try {
+      if (pastedUrl && pastedUrl.trim()) {
+        const raw = pastedUrl.trim();
+        const params = raw.includes("://") || raw.startsWith("/")
+          ? new URL(raw, window.location.origin).searchParams
+          : new URLSearchParams(raw.startsWith("?") ? raw.slice(1) : raw);
+        if (params.get("error")) {
+          throw new Error(params.get("error_description") || params.get("error"));
+        }
+        if (!params.get("code")) {
+          throw new Error("No authorization code found in the callback URL");
+        }
+      }
+      const res = await fetch("/api/oauth/glm/poll", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          deviceCode: deviceData?.device_code,
+          extraData: { _zcodePollToken: deviceData?._zcodePollToken },
+        }),
+      });
+      const data = await res.json();
+      if (flowId !== flowIdRef.current || !openedRef.current) return;
+      if (data.success) {
+        pollingAbortRef.current = true;
+        setPolling(false);
+        setStep("success");
+        onSuccessRef.current?.();
+        return;
+      }
+      if (data.error === "authorization_pending") {
+        setGlmManualOpen(false);
+        setCallbackUrl("");
+        return;
+      }
+      throw new Error(data.errorDescription || data.error || "Z.ai authorization failed");
+    } catch (err) {
+      if (flowId !== flowIdRef.current || !openedRef.current) return;
+      pollingAbortRef.current = true;
+      setPolling(false);
+      setError(err.message);
+      setStep("error");
+    }
+  }, [deviceData]);
 
   // Start OAuth flow
   const startOAuthFlow = useCallback(async () => {
@@ -367,6 +421,7 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
     setError(null);
     setIsDeviceCode(false);
     setDeviceData(null);
+    setGlmManualOpen(false);
     setPolling(false);
   }, []);
 
@@ -711,6 +766,42 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
               <div className="flex items-center justify-center gap-2 text-sm text-text-muted">
                 <span className="material-symbols-outlined animate-spin">progress_activity</span>
                 Waiting for authorization...
+              </div>
+            )}
+            {provider === "glm" && (
+              <div className="space-y-2 pt-2">
+                {glmManualOpen ? (
+                  <>
+                    <p className="text-xs text-text-muted">
+                      After authorizing on Z.ai, paste the callback URL from your browser
+                      (https://zcode.z.ai/api/v1/oauth/cli/callback/zai?code=...&amp;state=...)
+                      or just the code value.
+                    </p>
+                    <Input
+                      value={callbackUrl}
+                      onChange={(e) => setCallbackUrl(e.target.value)}
+                      placeholder="https://zcode.z.ai/api/v1/oauth/cli/callback/zai?code=...&state=..."
+                      className="font-mono text-xs"
+                    />
+                    <div className="flex gap-2">
+                      <Button onClick={() => checkGlmAuthorization(callbackUrl)} fullWidth disabled={!callbackUrl.trim()}>
+                        Complete login
+                      </Button>
+                      <Button onClick={() => setGlmManualOpen(false)} variant="ghost" fullWidth>
+                        Back
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex gap-2">
+                    <Button onClick={() => checkGlmAuthorization()} variant="secondary" fullWidth>
+                      Check authorization now
+                    </Button>
+                    <Button onClick={() => setGlmManualOpen(true)} variant="ghost" fullWidth>
+                      Paste callback link
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
           </>

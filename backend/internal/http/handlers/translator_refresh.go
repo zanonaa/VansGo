@@ -141,6 +141,9 @@ func kimiWebRefreshPatch(ctx context.Context, base *http.Client, provider string
 // patch de credenciais, sem persistir. Compartilhado entre o envio do gateway e
 // as telas de usage, que na origem também renovam antes de consultar a API.
 func oauthRefreshPatch(ctx context.Context, base *http.Client, provider string, connection map[string]any, lookup connectionPoolLookup) (map[string]any, error) {
+	if provider == "glm" {
+		return glmProjectAccessTokenPatch(ctx, base, connection, lookup)
+	}
 	refresh := ttsString(connection["refreshToken"])
 	if refresh == "" {
 		return nil, nil

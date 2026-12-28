@@ -40,7 +40,7 @@ func refreshDueOAuthConnections(ctx context.Context, scheduler OAuthRefreshSched
 		if !oauthRefreshSupported(provider) {
 			continue
 		}
-		if ttsString(connection["refreshToken"]) == "" {
+		if provider != "glm" && ttsString(connection["refreshToken"]) == "" {
 			continue
 		}
 		expiresAt := parseRefreshExpiry(connection)
@@ -62,7 +62,7 @@ func refreshDueOAuthConnections(ctx context.Context, scheduler OAuthRefreshSched
 
 func oauthRefreshSupported(provider string) bool {
 	switch provider {
-	case "claude", "codex", "gemini-cli", "antigravity", "qwen", "grok-cli", "gcli", "xai":
+	case "claude", "codex", "gemini-cli", "antigravity", "qwen", "grok-cli", "gcli", "xai", "glm":
 		return true
 	}
 	return false
